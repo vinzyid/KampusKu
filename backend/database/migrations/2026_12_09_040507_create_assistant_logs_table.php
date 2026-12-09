@@ -10,7 +10,7 @@ return new class extends Migration
     {
         Schema::create('assistant_logs', function (Blueprint $table) {
             $table->id();
-            $table->string('firebase_uid', 128)->index();
+            $table->foreignId('user_id')->constrained()->cascadeOnDelete();
             $table->string('kind', 32);
             $table->unsignedInteger('input_tokens')->default(0);
             $table->unsignedInteger('output_tokens')->default(0);

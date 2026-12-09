@@ -33,14 +33,14 @@ PROMPT;
      * @param  list<array{role: string, content: string}>  $messages
      * @param  array<string, mixed>  $context  schedule and tasks sent by the app
      */
-    public function chat(string $uid, array $messages, array $context): string
+    public function chat(int $userId, array $messages, array $context): string
     {
         $contextBlock = $this->contextBlock($context);
 
         // Put the student's data ahead of the first question so the model reads it once.
         $messages[0]['content'] = $contextBlock."\n\nPertanyaan:\n".$messages[0]['content'];
 
-        $response = $this->send($uid, 'chat', [
+        $response = $this->send($userId, 'chat', [
             'system' => self::SYSTEM_PROMPT,
             'messages' => $messages,
             'outputConfig' => ['effort' => config('services.anthropic.effort')],
@@ -53,7 +53,7 @@ PROMPT;
      * @param  array<string, mixed>  $task
      * @return list<array{title: string, minutes: int}>
      */
-    public function breakdown(string $uid, array $task): array
+    public function breakdown(int $userId, array $task): array
     {
         $prompt = "Pecah tugas kuliah berikut menjadi 3 sampai 7 langkah kerja yang berurutan dan bisa dicentang.\n"
             ."Setiap langkah berisi judul singkat (maksimal 60 karakter, kalimat perintah) dan perkiraan waktu dalam menit.\n\n"
@@ -62,7 +62,7 @@ PROMPT;
             .'Tenggat: '.($task['deadline'] ?? '-')."\n"
             .'Catatan: '.($task['note'] ?? '-');
 
-        $response = $this->send($uid, 'breakdown', [
+        $response = $this->send($userId, 'breakdown', [
             'system' => self::SYSTEM_PROMPT,
             'messages' => [['role' => 'user', 'content' => $prompt]],
             'outputConfig' => [
@@ -103,10 +103,10 @@ PROMPT;
         ], $decoded['steps']));
     }
 
-    private function send(string $uid, string $kind, array $params): object
+    private function send(int $userId, string $kind, array $params): object
     {
         $client = new Client(apiKey: config('services.anthropic.key'));
-        $log = AssistantLog::create(['firebase_uid' => $uid, 'kind' => $kind, 'status' => 'pending']);
+        $log = AssistantLog::create(['user_id' => $userId, 'kind' => $kind, 'status' => 'pending']);
 
         try {
             $response = $client->beta->messages->create(

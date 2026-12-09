@@ -32,7 +32,7 @@ class AssistantController extends Controller
         }
 
         return $this->guard(fn () => [
-            'reply' => $this->assistant->chat($this->uid($request), $data['messages'], $data['context'] ?? []),
+            'reply' => $this->assistant->chat($this->userId($request), $data['messages'], $data['context'] ?? []),
         ]);
     }
 
@@ -46,13 +46,13 @@ class AssistantController extends Controller
         ]);
 
         return $this->guard(fn () => [
-            'steps' => $this->assistant->breakdown($this->uid($request), $data['task']),
+            'steps' => $this->assistant->breakdown($this->userId($request), $data['task']),
         ]);
     }
 
-    private function uid(Request $request): string
+    private function userId(Request $request): int
     {
-        return (string) $request->attributes->get('firebase_uid');
+        return $request->user()->id;
     }
 
     /** Turns provider failures into short messages the app can show. */

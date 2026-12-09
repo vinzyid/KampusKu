@@ -47,7 +47,7 @@ class ApiTest extends TestCase
         $this->getJson('/api/holidays?year=abc')->assertUnprocessable();
     }
 
-    public function test_assistant_requires_firebase_token(): void
+    public function test_assistant_requires_login(): void
     {
         $this->postJson('/api/assistant/chat', ['messages' => [['role' => 'user', 'content' => 'Halo']]])
             ->assertUnauthorized();

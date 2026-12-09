@@ -41,10 +41,6 @@ return [
         'effort' => env('ANTHROPIC_EFFORT', 'low'),
     ],
 
-    'firebase' => [
-        'project_id' => env('FIREBASE_PROJECT_ID'),
-    ],
-
     'holiday_api' => [
         'url' => env('HOLIDAY_API_URL', 'https://dayoffapi.vercel.app/api'),
     ],

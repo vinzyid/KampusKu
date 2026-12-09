@@ -192,13 +192,35 @@ class _Bubble extends StatelessWidget {
           borderRadius: BorderRadius.circular(Radii.card),
           border: Border.all(color: message.isError ? AppColors.danger.withValues(alpha: 0.4) : p.hairline),
         ),
-        child: SelectableText(
-          message.text,
+        child: SelectableText.rich(
+          TextSpan(children: isUser ? [TextSpan(text: message.text)] : _lightMarkdown(message.text)),
           style: text.bodyLarge?.copyWith(color: message.isError ? AppColors.danger : p.textPrimary),
         ),
       ),
     );
   }
+}
+
+/// Models sometimes answer in Markdown. Keep the reply readable: headings
+/// lose their #, "* " bullets become "- ", and **bold** is rendered as bold.
+List<TextSpan> _lightMarkdown(String raw) {
+  final cleaned = raw
+      .split('\n')
+      .map((line) => line
+          .replaceFirst(RegExp(r'^\s*#{1,6}\s+'), '')
+          .replaceFirst(RegExp(r'^(\s*)[*•]\s+'), r'$1- '))
+      .join('\n');
+
+  final spans = <TextSpan>[];
+  final bold = RegExp(r'\*\*(.+?)\*\*', dotAll: true);
+  var last = 0;
+  for (final m in bold.allMatches(cleaned)) {
+    if (m.start > last) spans.add(TextSpan(text: cleaned.substring(last, m.start)));
+    spans.add(TextSpan(text: m.group(1), style: const TextStyle(fontWeight: FontWeight.w600)));
+    last = m.end;
+  }
+  if (last < cleaned.length) spans.add(TextSpan(text: cleaned.substring(last)));
+  return spans;
 }
 
 class _TypingRow extends StatelessWidget {

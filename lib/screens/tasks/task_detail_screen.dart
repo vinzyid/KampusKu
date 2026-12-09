@@ -33,6 +33,7 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
     try {
       final steps = await service.breakdown(task);
       if (!mounted) return;
+      setState(() => _drafting = false);
       final accepted = await _confirmSteps(steps);
       if (accepted == true && mounted) {
         await context.read<TaskProvider>().setSteps(task, steps);

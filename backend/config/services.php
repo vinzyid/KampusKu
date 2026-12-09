@@ -35,10 +35,13 @@ return [
         ],
     ],
 
-    'github_models' => [
-        'token' => env('GITHUB_MODELS_TOKEN'),
-        'url' => env('GITHUB_MODELS_URL', 'https://models.github.ai/inference'),
-        'model' => env('GITHUB_MODELS_MODEL', 'openai/gpt-4.1-mini'),
+    'griphub' => [
+        'key' => env('GRIPHUB_API_KEY'),
+        'url' => env('GRIPHUB_BASE_URL', 'https://griphubrouter.web.id/v1'),
+        'model' => env('GRIPHUB_MODEL', 'deepseek-v4.1-flash'),
+        'fallback_model' => env('GRIPHUB_FALLBACK_MODEL', 'gemini-4-hydrogen'),
+        'timeout' => env('AI_REQUEST_TIMEOUT', 80),
+        'max_tokens' => env('AI_MAX_TOKENS', 2048),
     ],
 
     'holiday_api' => [

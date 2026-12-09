@@ -61,20 +61,20 @@ class ApiTest extends TestCase
 
     public function test_assistant_reports_missing_token(): void
     {
-        config(['services.github_models.token' => null]);
+        config(['services.griphub.key' => null]);
         Sanctum::actingAs(User::factory()->create());
 
         $this->postJson('/api/assistant/chat', ['messages' => [['role' => 'user', 'content' => 'Halo']]])
             ->assertStatus(503)
-            ->assertJsonPath('message', 'Asisten belum aktif: GITHUB_MODELS_TOKEN di server masih kosong');
+            ->assertJsonPath('message', 'Asisten belum aktif: GRIPHUB_API_KEY di server masih kosong');
     }
 
-    public function test_assistant_chat_uses_github_models(): void
+    public function test_assistant_chat_uses_griphub(): void
     {
-        config(['services.github_models.token' => 'test-token']);
+        config(['services.griphub.key' => 'test-key']);
         Http::fake([
             'dayoffapi.vercel.app/*' => Http::response([]),
-            'models.github.ai/*' => Http::response([
+            'griphubrouter.web.id/*' => Http::response([
                 'choices' => [['message' => ['role' => 'assistant', 'content' => 'Kerjakan laporan dulu.'], 'finish_reason' => 'stop']],
                 'usage' => ['prompt_tokens' => 120, 'completion_tokens' => 8],
             ]),
@@ -85,17 +85,21 @@ class ApiTest extends TestCase
             ->assertOk()
             ->assertJsonPath('reply', 'Kerjakan laporan dulu.');
 
-        Http::assertSent(fn ($request) => str_contains($request->url(), 'models.github.ai/inference/chat/completions')
-            && $request->hasHeader('Authorization', 'Bearer test-token')
+        Http::assertSent(fn ($request) => $request->url() === 'https://griphubrouter.web.id/v1/chat/completions'
+            && $request['model'] === 'deepseek-v4.1-flash'
+            && $request->hasHeader('Authorization', 'Bearer test-key')
             && $request['messages'][0]['role'] === 'system');
-        $this->assertDatabaseHas('assistant_logs', ['user_id' => $user->id, 'status' => 'ok', 'input_tokens' => 120]);
+        $this->assertDatabaseHas('assistant_logs', ['user_id' => $user->id, 'status' => 'ok', 'model' => 'deepseek-v4.1-flash', 'input_tokens' => 120]);
     }
 
     public function test_assistant_breakdown_parses_steps(): void
     {
-        config(['services.github_models.token' => 'test-token']);
-        Http::fake(['models.github.ai/*' => Http::response([
-            'choices' => [['message' => ['content' => '{"steps":[{"title":"Baca soal","minutes":2},{"title":"Tulis draf","minutes":60}]}'], 'finish_reason' => 'stop']],
+        config(['services.griphub.key' => 'test-key']);
+        Http::fake(['griphubrouter.web.id/*' => Http::response([
+            'choices' => [['message' => ['content' => "Berikut langkahnya:
+```json
+{\"steps\":[{\"title\":\"Baca soal\",\"minutes\":2},{\"title\":\"Tulis draf\",\"minutes\":60}]}
+```"], 'finish_reason' => 'stop']],
         ])]);
         Sanctum::actingAs(User::factory()->create());
 
@@ -108,11 +112,29 @@ class ApiTest extends TestCase
 
     public function test_assistant_maps_rate_limit(): void
     {
-        config(['services.github_models.token' => 'test-token']);
-        Http::fake(['models.github.ai/*' => Http::response(['error' => 'rate limited'], 429)]);
+        config(['services.griphub.key' => 'test-key']);
+        Http::fake(['griphubrouter.web.id/*' => Http::response(['error' => 'rate limited'], 429)]);
         Sanctum::actingAs(User::factory()->create());
 
         $this->postJson('/api/assistant/chat', ['messages' => [['role' => 'user', 'content' => 'Halo']]])
             ->assertStatus(429);
+    }
+
+    public function test_assistant_falls_back_to_second_model(): void
+    {
+        config(['services.griphub.key' => 'test-key']);
+        Http::fake([
+            'dayoffapi.vercel.app/*' => Http::response([]),
+            'griphubrouter.web.id/*' => Http::sequence()
+                ->push(['error' => 'upstream down'], 500)
+                ->push(['choices' => [['message' => ['content' => 'Jawaban cadangan'], 'finish_reason' => 'stop']]]),
+        ]);
+        Sanctum::actingAs(User::factory()->create());
+
+        $this->postJson('/api/assistant/chat', ['messages' => [['role' => 'user', 'content' => 'Halo']]])
+            ->assertOk()
+            ->assertJsonPath('reply', 'Jawaban cadangan');
+
+        Http::assertSent(fn ($request) => str_contains($request->url(), 'griphub') && $request['model'] === 'gemini-4-hydrogen');
     }
 }

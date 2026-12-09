@@ -11,8 +11,8 @@ use Illuminate\Support\Facades\Log;
 /**
  * The KampusKu study assistant. It reads the student's schedule, open tasks
  * and upcoming national holidays, then answers questions, drafts study plans,
- * or splits a task into steps. The model is served by GitHub Models
- * (OpenAI-compatible chat completions, authenticated with a GitHub token).
+ * or splits a task into steps. Models are served by GripHub Router, an
+ * OpenAI-compatible gateway; a second model is tried when the first fails.
  */
 class StudyAssistant
 {
@@ -78,28 +78,47 @@ PROMPT;
      */
     private function send(int $userId, string $kind, array $messages, bool $json = false): string
     {
-        $config = config('services.github_models');
-        if (! $config['token']) {
-            throw new AssistantException('Asisten belum aktif: GITHUB_MODELS_TOKEN di server masih kosong', 503);
+        $config = config('services.griphub');
+        if (! $config['key']) {
+            throw new AssistantException('Asisten belum aktif: GRIPHUB_API_KEY di server masih kosong', 503);
         }
 
-        $log = AssistantLog::create(['user_id' => $userId, 'kind' => $kind, 'status' => 'pending']);
+        $models = array_values(array_unique(array_filter([$config['model'], $config['fallback_model']])));
+        $failure = null;
 
-        $body = [
-            'model' => $config['model'],
-            'messages' => [['role' => 'system', 'content' => self::SYSTEM_PROMPT], ...$messages],
-            'temperature' => $json ? 0.2 : 0.6,
-            'max_tokens' => $json ? 800 : 1500,
-        ];
-        if ($json) {
-            $body['response_format'] = ['type' => 'json_object'];
+        foreach ($models as $model) {
+            try {
+                return $this->complete($userId, $kind, $model, $messages, $json);
+            } catch (AssistantException $e) {
+                $failure = $e;
+                // A rejected key or an exhausted quota will not improve with another model.
+                if (in_array($e->status, [429, 503], true)) {
+                    break;
+                }
+            }
         }
+
+        throw $failure;
+    }
+
+    /**
+     * @param  list<array{role: string, content: string}>  $messages
+     */
+    private function complete(int $userId, string $kind, string $model, array $messages, bool $json): string
+    {
+        $config = config('services.griphub');
+        $log = AssistantLog::create(['user_id' => $userId, 'kind' => $kind, 'model' => $model, 'status' => 'pending']);
 
         try {
-            $response = Http::withToken($config['token'])
-                ->withHeaders(['Accept' => 'application/vnd.github+json', 'X-GitHub-Api-Version' => '2022-11-28'])
-                ->timeout(80)
-                ->post(rtrim($config['url'], '/').'/chat/completions', $body);
+            $response = Http::withToken($config['key'])
+                ->acceptJson()
+                ->timeout((int) $config['timeout'])
+                ->post(rtrim($config['url'], '/').'/chat/completions', [
+                    'model' => $model,
+                    'messages' => [['role' => 'system', 'content' => self::SYSTEM_PROMPT], ...$messages],
+                    'temperature' => $json ? 0.2 : 0.6,
+                    'max_tokens' => (int) $config['max_tokens'],
+                ]);
         } catch (ConnectionException) {
             $log->update(['status' => 'error']);
             throw new AssistantException('Server tidak bisa menghubungi layanan AI', 504);
@@ -107,29 +126,45 @@ PROMPT;
 
         if ($response->failed()) {
             $log->update(['status' => 'error']);
-            Log::error('GitHub Models error', ['status' => $response->status(), 'body' => $response->body()]);
+            Log::error('GripHub error', ['model' => $model, 'status' => $response->status(), 'body' => mb_substr($response->body(), 0, 500)]);
 
             throw match (true) {
                 $response->status() === 429 => new AssistantException('Kuota asisten sedang habis, coba lagi sebentar lagi', 429),
-                in_array($response->status(), [401, 403], true) => new AssistantException('Token GitHub Models ditolak, periksa GITHUB_MODELS_TOKEN', 503),
+                in_array($response->status(), [401, 403], true) => new AssistantException('Kunci GripHub ditolak, periksa GRIPHUB_API_KEY', 503),
                 default => new AssistantException('Asisten sedang bermasalah, coba lagi nanti', 502),
             };
         }
 
         $choice = $response->json('choices.0');
         $text = trim((string) ($choice['message']['content'] ?? ''));
+        $filtered = ($choice['finish_reason'] ?? '') === 'content_filter';
 
         $log->update([
-            'status' => ($choice['finish_reason'] ?? '') === 'content_filter' ? 'refusal' : 'ok',
+            'status' => $filtered ? 'refusal' : 'ok',
             'input_tokens' => (int) $response->json('usage.prompt_tokens', 0),
             'output_tokens' => (int) $response->json('usage.completion_tokens', 0),
         ]);
 
-        if ($text === '' || ($choice['finish_reason'] ?? '') === 'content_filter') {
+        if ($filtered) {
             throw new AssistantException('Asisten tidak bisa menjawab permintaan ini', 422);
         }
+        if ($text === '') {
+            throw new AssistantException('Asisten tidak memberi jawaban, coba lagi', 502);
+        }
 
-        return $text;
+        return $json ? $this->extractJson($text) : $text;
+    }
+
+    /** Models sometimes wrap JSON in a code fence or a sentence; keep only the object. */
+    private function extractJson(string $text): string
+    {
+        $start = strpos($text, '{');
+        $end = strrpos($text, '}');
+        if ($start === false || $end === false || $end < $start) {
+            throw new AssistantException('Asisten mengirim format yang tidak dikenali, coba lagi', 502);
+        }
+
+        return substr($text, $start, $end - $start + 1);
     }
 
     /** @param array<string, mixed> $context */

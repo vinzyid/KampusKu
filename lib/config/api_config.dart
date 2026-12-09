@@ -1,7 +1,7 @@
 /// All external endpoints and keys in one place (see README, "Konfigurasi API").
 ///
 /// The holiday API is public and needs no key. The assistant key
-/// (GITHUB_MODELS_TOKEN) lives only on the Laravel server, never in the app.
+/// (GRIPHUB_API_KEY) lives only on the Laravel server, never in the app.
 class ApiConfig {
   ApiConfig._();
 

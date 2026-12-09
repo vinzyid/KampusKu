@@ -33,7 +33,7 @@ Flutter (Android)
  ├─ dayoffapi.vercel.app ──── REST API hari libur (HTTPS, tanpa kunci)
  └─ Backend Laravel 13 (REST API, token Sanctum)
         ├─ PostgreSQL di Supabase ─ users, courses, tasks, holidays, assistant_logs
-        └─ GitHub Models API ───── model bahasa untuk asisten belajar
+        └─ GripHub Router ──────── model bahasa untuk asisten belajar
 ```
 
 Dosen mengizinkan layanan selain Firebase. Peran Firebase Authentication diganti Laravel Sanctum, dan peran Cloud Firestore diganti PostgreSQL yang dikelola Supabase (DBaaS di public cloud). Kunci AI dan kata sandi database hanya ada di server, tidak di aplikasi.
@@ -52,7 +52,7 @@ cd backend
 composer install
 cp .env.example .env
 php artisan key:generate
-# isi DB_PASSWORD (Supabase) dan GITHUB_MODELS_TOKEN di .env
+# isi DB_PASSWORD (Supabase) dan GRIPHUB_API_KEY di .env
 php artisan migrate
 php artisan serve --host=0.0.0.0 --port=8000
 ```
@@ -97,7 +97,7 @@ Semua alamat dan batas waktu ada di satu berkas: `lib/config/api_config.dart`.
 | `requestTimeout` | 15 detik | Batas waktu REST API |
 | `assistantTimeout` | 90 detik | Batas waktu asisten |
 
-Kunci rahasia disimpan di `backend/.env` (tidak ikut dikumpulkan): `DB_PASSWORD`, `GITHUB_MODELS_TOKEN`. Token dibuat di GitHub: Settings, Developer settings, Personal access tokens, Fine-grained tokens, beri izin **Models: Read-only**. Model default `openai/gpt-4.1-mini` bisa diganti lewat `GITHUB_MODELS_MODEL`. Contoh isinya ada di `backend/.env.example`. Build rilis Android hanya mengizinkan HTTPS; HTTP ke server lokal hanya diizinkan di build debug (`android/app/src/debug/AndroidManifest.xml`).
+Kunci rahasia disimpan di `backend/.env` (tidak ikut dikumpulkan): `DB_PASSWORD`, `GRIPHUB_API_KEY` (kunci dari https://griphubrouter.web.id). Asisten memakai model `deepseek-v4.1-flash` (`GRIPHUB_MODEL`) dan otomatis mencoba `gemini-4-hydrogen` (`GRIPHUB_FALLBACK_MODEL`) bila model pertama gagal. Contoh isinya ada di `backend/.env.example`. Build rilis Android hanya mengizinkan HTTPS; HTTP ke server lokal hanya diizinkan di build debug (`android/app/src/debug/AndroidManifest.xml`).
 
 Contoh balasan API hari libur:
 
@@ -181,7 +181,7 @@ screenshots/    tangkapan layar
 - Paket Flutter dari pub.dev: provider, shared_preferences, sqflite, path, http, flutter_secure_storage, intl, google_fonts
 - Laravel 13 dan Laravel Sanctum: https://laravel.com/docs/sanctum
 - API hari libur: https://dayoffapi.vercel.app
-- Asisten AI memakai GitHub Models (endpoint https://models.github.ai/inference, format chat completions), dokumentasi https://docs.github.com/en/github-models
+- Asisten AI memakai GripHub Router (https://griphubrouter.web.id, gateway kompatibel OpenAI `/v1/chat/completions`) dengan model deepseek-v4.1-flash dan gemini-4-hydrogen
 - Pedoman desain mengacu pada skill "unslop" oleh Damir Sokolovsky (CC BY 4.0): https://github.com/heydamir/unslop
 - Font Figtree (SIL Open Font License) dari Google Fonts: https://fonts.google.com/specimen/Figtree
 - Supabase (PostgreSQL terkelola): https://supabase.com/docs

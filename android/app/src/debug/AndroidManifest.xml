@@ -4,4 +4,7 @@
          to allow setting breakpoints, to provide hot reload, etc.
     -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Debug only: lets the app reach the local Laravel server over http.
+         Release builds keep Android's default HTTPS-only policy. -->
+    <application android:usesCleartextTraffic="true" />
 </manifest>

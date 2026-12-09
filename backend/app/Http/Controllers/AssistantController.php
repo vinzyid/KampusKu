@@ -28,7 +28,7 @@ class AssistantController extends Controller
         }
 
         return $this->guard(fn () => [
-            'reply' => $this->assistant->chat($this->userId($request), $data['messages'], $data['context'] ?? []),
+            'reply' => $this->assistant->chat($this->uid($request), $data['messages'], $data['context'] ?? []),
         ]);
     }
 
@@ -42,13 +42,14 @@ class AssistantController extends Controller
         ]);
 
         return $this->guard(fn () => [
-            'steps' => $this->assistant->breakdown($this->userId($request), $data['task']),
+            'steps' => $this->assistant->breakdown($this->uid($request), $data['task']),
         ]);
     }
 
-    private function userId(Request $request): int
+    /** Firebase uid set by VerifyFirebaseToken. */
+    private function uid(Request $request): string
     {
-        return $request->user()->id;
+        return (string) $request->attributes->get('firebase_uid');
     }
 
     /** Turns provider failures into short messages the app can show. */

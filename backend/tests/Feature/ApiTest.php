@@ -2,15 +2,22 @@
 
 namespace Tests\Feature;
 
-use App\Models\User;
+use App\Services\FirebaseTokenVerifier;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
-use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
 class ApiTest extends TestCase
 {
     use RefreshDatabase;
+
+    /** Accepts the token "valid-token" as the given Firebase user. */
+    private function signedInAs(string $uid): void
+    {
+        $this->mock(FirebaseTokenVerifier::class)
+            ->shouldReceive('verify')->with('valid-token')->andReturn($uid);
+        $this->withToken('valid-token');
+    }
 
     public function test_holidays_are_synced_and_stored(): void
     {
@@ -49,7 +56,7 @@ class ApiTest extends TestCase
         $this->getJson('/api/holidays?year=abc')->assertUnprocessable();
     }
 
-    public function test_assistant_requires_login(): void
+    public function test_assistant_requires_firebase_token(): void
     {
         $this->postJson('/api/assistant/chat', ['messages' => [['role' => 'user', 'content' => 'Halo']]])
             ->assertUnauthorized();
@@ -62,7 +69,7 @@ class ApiTest extends TestCase
     public function test_assistant_reports_missing_token(): void
     {
         config(['services.griphub.key' => null]);
-        Sanctum::actingAs(User::factory()->create());
+        $this->signedInAs('uid-demo');
 
         $this->postJson('/api/assistant/chat', ['messages' => [['role' => 'user', 'content' => 'Halo']]])
             ->assertStatus(503)
@@ -79,7 +86,7 @@ class ApiTest extends TestCase
                 'usage' => ['prompt_tokens' => 120, 'completion_tokens' => 8],
             ]),
         ]);
-        Sanctum::actingAs($user = User::factory()->create());
+        $this->signedInAs('uid-demo');
 
         $this->postJson('/api/assistant/chat', ['messages' => [['role' => 'user', 'content' => 'Mulai dari mana?']]])
             ->assertOk()
@@ -89,7 +96,7 @@ class ApiTest extends TestCase
             && $request['model'] === 'deepseek-v4.1-flash'
             && $request->hasHeader('Authorization', 'Bearer test-key')
             && $request['messages'][0]['role'] === 'system');
-        $this->assertDatabaseHas('assistant_logs', ['user_id' => $user->id, 'status' => 'ok', 'model' => 'deepseek-v4.1-flash', 'input_tokens' => 120]);
+        $this->assertDatabaseHas('assistant_logs', ['firebase_uid' => 'uid-demo', 'status' => 'ok', 'model' => 'deepseek-v4.1-flash', 'input_tokens' => 120]);
     }
 
     public function test_assistant_breakdown_parses_steps(): void
@@ -101,7 +108,7 @@ class ApiTest extends TestCase
 {\"steps\":[{\"title\":\"Baca soal\",\"minutes\":2},{\"title\":\"Tulis draf\",\"minutes\":60}]}
 ```"], 'finish_reason' => 'stop']],
         ])]);
-        Sanctum::actingAs(User::factory()->create());
+        $this->signedInAs('uid-demo');
 
         $this->postJson('/api/assistant/breakdown', ['task' => ['title' => 'Laporan praktikum']])
             ->assertOk()
@@ -114,7 +121,7 @@ class ApiTest extends TestCase
     {
         config(['services.griphub.key' => 'test-key']);
         Http::fake(['griphubrouter.web.id/*' => Http::response(['error' => 'rate limited'], 429)]);
-        Sanctum::actingAs(User::factory()->create());
+        $this->signedInAs('uid-demo');
 
         $this->postJson('/api/assistant/chat', ['messages' => [['role' => 'user', 'content' => 'Halo']]])
             ->assertStatus(429);
@@ -129,7 +136,7 @@ class ApiTest extends TestCase
                 ->push(['error' => 'upstream down'], 500)
                 ->push(['choices' => [['message' => ['content' => 'Jawaban cadangan'], 'finish_reason' => 'stop']]]),
         ]);
-        Sanctum::actingAs(User::factory()->create());
+        $this->signedInAs('uid-demo');
 
         $this->postJson('/api/assistant/chat', ['messages' => [['role' => 'user', 'content' => 'Halo']]])
             ->assertOk()

@@ -44,6 +44,10 @@ return [
         'max_tokens' => env('AI_MAX_TOKENS', 2048),
     ],
 
+    'firebase' => [
+        'project_id' => env('FIREBASE_PROJECT_ID', 'kampusku-kelompok4'),
+    ],
+
     'holiday_api' => [
         'url' => env('HOLIDAY_API_URL', 'https://dayoffapi.vercel.app/api'),
     ],

@@ -38,21 +38,21 @@ PROMPT;
      * @param  list<array{role: string, content: string}>  $messages
      * @param  array<string, mixed>  $context  schedule and tasks sent by the app
      */
-    public function chat(int $userId, array $messages, array $context): string
+    public function chat(string $uid, array $messages, array $context): string
     {
         $contextBlock = $this->contextBlock($context);
 
         // Put the student's data ahead of the first question so the model reads it once.
         $messages[0]['content'] = $contextBlock."\n\nPertanyaan:\n".$messages[0]['content'];
 
-        return $this->send($userId, 'chat', $messages);
+        return $this->send($uid, 'chat', $messages);
     }
 
     /**
      * @param  array<string, mixed>  $task
      * @return list<array{title: string, minutes: int}>
      */
-    public function breakdown(int $userId, array $task): array
+    public function breakdown(string $uid, array $task): array
     {
         $prompt = "Pecah tugas kuliah berikut menjadi 3 sampai 7 langkah kerja yang berurutan dan bisa dicentang.\n"
             ."Setiap langkah berisi judul singkat (maksimal 60 karakter, kalimat perintah) dan perkiraan waktu dalam menit.\n\n"
@@ -63,7 +63,7 @@ PROMPT;
 
         $prompt .= "\n\nBalas hanya dengan JSON berbentuk {\"steps\": [{\"title\": \"...\", \"minutes\": 30}]} tanpa teks lain.";
 
-        $raw = $this->send($userId, 'breakdown', [['role' => 'user', 'content' => $prompt]], json: true);
+        $raw = $this->send($uid, 'breakdown', [['role' => 'user', 'content' => $prompt]], json: true);
 
         $decoded = json_decode($raw, true);
         if (! is_array($decoded['steps'] ?? null)) {
@@ -79,7 +79,7 @@ PROMPT;
     /**
      * @param  list<array{role: string, content: string}>  $messages
      */
-    private function send(int $userId, string $kind, array $messages, bool $json = false): string
+    private function send(string $uid, string $kind, array $messages, bool $json = false): string
     {
         $config = config('services.griphub');
         if (! $config['key']) {
@@ -91,7 +91,7 @@ PROMPT;
 
         foreach ($models as $model) {
             try {
-                return $this->complete($userId, $kind, $model, $messages, $json);
+                return $this->complete($uid, $kind, $model, $messages, $json);
             } catch (AssistantException $e) {
                 $failure = $e;
                 // A rejected key or an exhausted quota will not improve with another model.
@@ -107,10 +107,10 @@ PROMPT;
     /**
      * @param  list<array{role: string, content: string}>  $messages
      */
-    private function complete(int $userId, string $kind, string $model, array $messages, bool $json): string
+    private function complete(string $uid, string $kind, string $model, array $messages, bool $json): string
     {
         $config = config('services.griphub');
-        $log = AssistantLog::create(['user_id' => $userId, 'kind' => $kind, 'model' => $model, 'status' => 'pending']);
+        $log = AssistantLog::create(['firebase_uid' => $uid, 'kind' => $kind, 'model' => $model, 'status' => 'pending']);
 
         try {
             $response = Http::withToken($config['key'])

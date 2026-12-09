@@ -6,6 +6,7 @@ import '../../core/theme/app_spacing.dart';
 import '../../core/utils/date_helper.dart';
 import '../../models/holiday.dart';
 import '../../services/holiday_service.dart';
+import '../../services/intent_service.dart';
 import '../../widgets/app_card.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/inline_notice.dart';
@@ -173,47 +174,62 @@ class _HolidayRow extends StatelessWidget {
     final days = holiday.daysFromToday;
     final past = days < 0;
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: Gap.lg, vertical: Gap.md),
-      child: Row(
-        children: [
-          SizedBox(
-            width: 36,
-            child: Text(
-              '${holiday.date.day}',
-              style: text.titleMedium?.copyWith(
-                color: past ? p.textMuted : p.textPrimary,
-                fontFeatures: const [FontFeature.tabularFigures()],
+    // Job 7: tapping a holiday opens it in the browser (ACTION_VIEW).
+    return InkWell(
+      onTap: () => _open(context),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: Gap.lg, vertical: Gap.md),
+        child: Row(
+          children: [
+            SizedBox(
+              width: 36,
+              child: Text(
+                '${holiday.date.day}',
+                style: text.titleMedium?.copyWith(
+                  color: past ? p.textMuted : p.textPrimary,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
               ),
             ),
-          ),
-          const SizedBox(width: Gap.sm),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  holiday.name,
-                  style: text.bodyLarge?.copyWith(color: past ? p.textMuted : p.textPrimary),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  '${DateHelper.dayName(holiday.date.weekday)}${holiday.isCollectiveLeave ? '  ·  Cuti bersama' : ''}',
-                  style: text.bodySmall,
-                ),
-              ],
-            ),
-          ),
-          if (!past)
-            Text(
-              days == 0 ? 'Hari ini' : '$days hari',
-              style: text.labelSmall?.copyWith(
-                color: days <= 14 ? AppColors.holiday : p.textMuted,
-                fontFeatures: const [FontFeature.tabularFigures()],
+            const SizedBox(width: Gap.sm),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    holiday.name,
+                    style: text.bodyLarge?.copyWith(color: past ? p.textMuted : p.textPrimary),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    '${DateHelper.dayName(holiday.date.weekday)}${holiday.isCollectiveLeave ? '  ·  Cuti bersama' : ''}',
+                    style: text.bodySmall,
+                  ),
+                ],
               ),
             ),
-        ],
+            if (!past)
+              Text(
+                days == 0 ? 'Hari ini' : '$days hari',
+                style: text.labelSmall?.copyWith(
+                  color: days <= 14 ? AppColors.holiday : p.textMuted,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            const SizedBox(width: Gap.sm),
+            Icon(Icons.open_in_new, size: 16, color: p.textMuted),
+          ],
+        ),
       ),
     );
+  }
+
+  Future<void> _open(BuildContext context) async {
+    final opened = await IntentService.openHoliday(holiday);
+    if (!opened && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Tidak ada aplikasi untuk membuka tautan ini')),
+      );
+    }
   }
 }

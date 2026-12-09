@@ -8,8 +8,9 @@ import '../../models/task.dart';
 import '../../models/task_step.dart';
 import '../../providers/task_provider.dart';
 import '../../routes.dart';
-import '../../services/assistant_service.dart';
 import '../../services/api_client.dart';
+import '../../services/assistant_service.dart';
+import '../../services/intent_service.dart';
 import '../../widgets/app_card.dart';
 import '../../widgets/section_header.dart';
 
@@ -137,6 +138,11 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
       appBar: AppBar(
         title: const Text('Detail tugas'),
         actions: [
+          IconButton(
+            tooltip: 'Bagikan',
+            icon: const Icon(Icons.share_outlined),
+            onPressed: () => IntentService.shareTask(task),
+          ),
           IconButton(
             tooltip: 'Ubah',
             icon: const Icon(Icons.edit_outlined),

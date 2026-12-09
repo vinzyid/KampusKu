@@ -7,6 +7,7 @@ import '../../core/utils/date_helper.dart';
 import '../../core/utils/validators.dart';
 import '../../models/course.dart';
 import '../../providers/schedule_provider.dart';
+import '../../services/intent_service.dart';
 import '../../widgets/app_text_field.dart';
 import '../../widgets/loading_button.dart';
 
@@ -106,6 +107,15 @@ class _CourseFormScreenState extends State<CourseFormScreen> {
     }
   }
 
+  Future<void> _openMap() async {
+    final opened = await IntentService.openMap(IntentService.campus);
+    if (!opened && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Tidak ada aplikasi peta atau browser')),
+      );
+    }
+  }
+
   Future<void> _delete() async {
     final ok = await showDialog<bool>(
       context: context,
@@ -136,6 +146,11 @@ class _CourseFormScreenState extends State<CourseFormScreen> {
       appBar: AppBar(
         title: Text(_isEdit ? 'Ubah mata kuliah' : 'Mata kuliah baru'),
         actions: [
+          IconButton(
+            tooltip: 'Lokasi kampus di peta',
+            icon: const Icon(Icons.map_outlined),
+            onPressed: _openMap,
+          ),
           if (_isEdit)
             IconButton(tooltip: 'Hapus', icon: const Icon(Icons.delete_outline), onPressed: _delete),
         ],

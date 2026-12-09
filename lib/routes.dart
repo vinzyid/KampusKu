@@ -44,10 +44,22 @@ class AppRoutes {
   }
 }
 
-/// Arguments for the task form: an existing task to edit, or a course to preselect.
+/// Arguments for the task form: an existing task to edit, a course to
+/// preselect, or a title and note prefilled from text shared by another app.
 class TaskFormArgs {
-  const TaskFormArgs({this.task, this.courseId});
+  const TaskFormArgs({this.task, this.courseId, this.title, this.note});
+
+  /// Text shared from another app: the first line becomes the title.
+  factory TaskFormArgs.fromSharedText(String text) {
+    final body = text.trim();
+    // A task shared from KampusKu starts with "Tugas: "; drop that label.
+    var title = body.split('\n').first.trim().replaceFirst(RegExp(r'^Tugas:\s*'), '');
+    if (title.length > 120) title = '${title.substring(0, 117)}...';
+    return TaskFormArgs(title: title, note: body.contains('\n') || body.length > 120 ? body : null);
+  }
 
   final Task? task;
   final String? courseId;
+  final String? title;
+  final String? note;
 }

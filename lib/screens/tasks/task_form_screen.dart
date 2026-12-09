@@ -36,8 +36,8 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
   void initState() {
     super.initState();
     final t = _initial;
-    _title = TextEditingController(text: t?.title);
-    _note = TextEditingController(text: t?.note);
+    _title = TextEditingController(text: t?.title ?? widget.args.title);
+    _note = TextEditingController(text: t?.note ?? widget.args.note);
     final tomorrow = DateTime.now().add(const Duration(days: 1));
     _deadline = t?.deadline ?? DateTime(tomorrow.year, tomorrow.month, tomorrow.day, 23, 59);
     _priority = t?.priority ?? TaskPriority.medium;

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../routes.dart';
+import '../../services/intent_service.dart';
 import '../../widgets/app_drawer.dart';
 import '../holidays/holidays_tab.dart';
 import '../schedule/schedule_tab.dart';
@@ -21,6 +22,29 @@ class _HomeShellState extends State<HomeShell> {
   static const _titles = ['Beranda', 'Jadwal kuliah', 'Tugas', 'Hari libur nasional'];
 
   void _select(int index) => setState(() => _index = index);
+
+  @override
+  void initState() {
+    super.initState();
+    // Job 7: text shared to KampusKu from another app opens a new task form.
+    IntentService.channel.setMethodCallHandler((call) async {
+      if (call.method == 'sharedTextAvailable') await _openSharedText();
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) => _openSharedText());
+  }
+
+  @override
+  void dispose() {
+    IntentService.channel.setMethodCallHandler(null);
+    super.dispose();
+  }
+
+  Future<void> _openSharedText() async {
+    final text = await IntentService.takeSharedText();
+    if (text == null || !mounted) return;
+    _select(2);
+    await Navigator.pushNamed(context, AppRoutes.taskForm, arguments: TaskFormArgs.fromSharedText(text));
+  }
 
   @override
   Widget build(BuildContext context) {

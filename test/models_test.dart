@@ -5,6 +5,7 @@ import 'package:kampusku/models/course.dart';
 import 'package:kampusku/models/holiday.dart';
 import 'package:kampusku/models/task.dart';
 import 'package:kampusku/models/task_step.dart';
+import 'package:kampusku/routes.dart';
 
 void main() {
   group('Holiday.fromJson', () {
@@ -109,6 +110,20 @@ void main() {
       expect(Validators.password('12345'), isNotNull);
       expect(Validators.nim('2341720001'), isNull);
       expect(Validators.nim('12ab'), isNotNull);
+    });
+  });
+
+  group('TaskFormArgs.fromSharedText', () {
+    test('uses the first line as title and keeps the full text as note', () {
+      final args = TaskFormArgs.fromSharedText('Tugas: Analisis risiko\nTenggat: 14 Des');
+      expect(args.title, 'Analisis risiko');
+      expect(args.note, 'Tugas: Analisis risiko\nTenggat: 14 Des');
+    });
+
+    test('a short single line becomes only the title', () {
+      final args = TaskFormArgs.fromSharedText('  Kuis Basis Data  ');
+      expect(args.title, 'Kuis Basis Data');
+      expect(args.note, isNull);
     });
   });
 }

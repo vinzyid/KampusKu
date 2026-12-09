@@ -8,9 +8,9 @@ KampusKu membantu mahasiswa mengatur jadwal kuliah per hari, mencatat tugas bese
 
 | Nama | NIM | Peran |
 |---|---|---|
-| Rafi Pandya Prabowo | (isi NIM) | (isi peran) |
-| Rama Putra Mahendra | (isi NIM) | (isi peran) |
-| Dhiyan Sigit Dzaqita | (isi NIM) | (isi peran) |
+| Rafi Pandya Prabowo | 24051130076 | (isi peran) |
+| Rama Putra Mahendra | 24051130042 | (isi peran) |
+| Dhiyan Sigit Dzaqita | 24051130073 | (isi peran) |
 
 ## Fitur
 

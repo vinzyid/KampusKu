@@ -10,7 +10,7 @@ KampusKu membantu mahasiswa mengatur jadwal kuliah per hari, mencatat tugas bese
 |---|---|---|
 | Rafi Pandya Prabowo | 24051130076 | (isi peran) |
 | Rama Putra Mahendra | 24051130042 | (isi peran) |
-| Dhiyan Sigit Dzaqita | 24051130073 | (isi peran) |
+| Dhiyan Sigit Dzaqita | 24051130074 | (isi peran) |
 
 ## Fitur
 

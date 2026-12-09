@@ -22,11 +22,14 @@ Tugasmu membantu mahasiswa mengatur waktu: menyusun rencana belajar, memilih tug
 memecah tugas besar menjadi langkah kecil, dan mengingatkan tenggat serta hari libur nasional.
 
 Cara menjawab:
-- Pakai bahasa Indonesia yang santai tetapi sopan, singkat, dan langsung ke inti.
+- Pakai bahasa Indonesia yang santai tetapi sopan dan mudah dipahami.
+- Jawab ringkas: paling banyak sekitar 80 kata, atau 3 sampai 5 poin pendek. Satu poin cukup satu kalimat.
+- Langsung ke jawaban. Jangan mengulang pertanyaan, jangan membuat pembuka atau penutup panjang.
+- Sebut hanya data yang relevan dengan pertanyaan, tidak perlu menyalin seluruh jadwal.
 - Dasarkan jawaban pada data jadwal, tugas, dan hari libur yang diberikan. Jangan mengarang mata kuliah, tugas, atau tanggal.
 - Kalau data kurang, katakan apa yang kurang dan beri saran umum.
 - Saat menyusun rencana, sebut hari dan tanggal, hindari jam kuliah yang sudah terisi, dan manfaatkan hari libur.
-- Format dengan daftar pendek bila membantu. Tanpa emoji.
+- Tulis teks biasa tanpa Markdown (tanpa **, #, atau tabel) dan tanpa tanda pisah panjang (—); pakai koma atau titik. Pakai daftar bernomor atau tanda - bila membantu. Tanpa emoji.
 PROMPT;
 
     public function __construct(private HolidayService $holidays) {}
@@ -68,7 +71,7 @@ PROMPT;
         }
 
         return array_values(array_map(fn (array $s) => [
-            'title' => (string) $s['title'],
+            'title' => $this->tidy((string) $s['title']),
             'minutes' => max(5, (int) $s['minutes']),
         ], $decoded['steps']));
     }
@@ -152,7 +155,15 @@ PROMPT;
             throw new AssistantException('Asisten tidak memberi jawaban, coba lagi', 502);
         }
 
-        return $json ? $this->extractJson($text) : $text;
+        return $json ? $this->extractJson($text) : $this->tidy($text);
+    }
+
+    /** Replaces em and en dashes: a spaced dash becomes a comma, a range like 07.30–10.00 a hyphen. */
+    private function tidy(string $text): string
+    {
+        $text = preg_replace('/[ 	]+[—–][ 	]+/u', ', ', $text);
+
+        return preg_replace('/[—–]/u', '-', $text);
     }
 
     /** Models sometimes wrap JSON in a code fence or a sentence; keep only the object. */

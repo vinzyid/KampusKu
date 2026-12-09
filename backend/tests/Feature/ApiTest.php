@@ -75,7 +75,7 @@ class ApiTest extends TestCase
         Http::fake([
             'dayoffapi.vercel.app/*' => Http::response([]),
             'griphubrouter.web.id/*' => Http::response([
-                'choices' => [['message' => ['role' => 'assistant', 'content' => 'Kerjakan laporan dulu.'], 'finish_reason' => 'stop']],
+                'choices' => [['message' => ['role' => 'assistant', 'content' => 'Kerjakan laporan dulu — sebelum kuliah 07.30–10.00.'], 'finish_reason' => 'stop']],
                 'usage' => ['prompt_tokens' => 120, 'completion_tokens' => 8],
             ]),
         ]);
@@ -83,7 +83,7 @@ class ApiTest extends TestCase
 
         $this->postJson('/api/assistant/chat', ['messages' => [['role' => 'user', 'content' => 'Mulai dari mana?']]])
             ->assertOk()
-            ->assertJsonPath('reply', 'Kerjakan laporan dulu.');
+            ->assertJsonPath('reply', 'Kerjakan laporan dulu, sebelum kuliah 07.30-10.00.');
 
         Http::assertSent(fn ($request) => $request->url() === 'https://griphubrouter.web.id/v1/chat/completions'
             && $request['model'] === 'deepseek-v4.1-flash'

@@ -3,6 +3,7 @@ rules_version = '2';
 // Setiap pengguna hanya bisa membaca dan menulis datanya sendiri.
 service cloud.firestore {
   match /databases/{database}/documents {
+    // KampusKu: profil di users/{uid}, jadwal dan tugas di subkoleksinya.
     match /users/{uid} {
       allow read, write: if request.auth != null && request.auth.uid == uid;
 
@@ -10,6 +11,11 @@ service cloud.firestore {
         allow read, write: if request.auth != null && request.auth.uid == uid
           && collection in ['courses', 'tasks'];
       }
+    }
+
+    // Data Praktikum 12 yang sudah ada di proyek ini.
+    match /pengguna/{uid} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
     }
   }
 }

@@ -45,7 +45,7 @@ return [
     ],
 
     'firebase' => [
-        'project_id' => env('FIREBASE_PROJECT_ID', 'kampusku-kelompok4'),
+        'project_id' => env('FIREBASE_PROJECT_ID', 'prak12mobile'),
     ],
 
     'holiday_api' => [

@@ -1,4 +1,4 @@
-// Konfigurasi klien Firebase untuk proyek kampusku-kelompok4.
+// Konfigurasi klien Firebase untuk proyek prak12mobile.
 // Nilai ini bukan rahasia: ia hanya menunjuk ke proyek Firebase, dan akses
 // data tetap dijaga oleh Firebase Authentication serta firestore.rules.
 // ignore_for_file: type=lint
@@ -12,10 +12,10 @@ class DefaultFirebaseOptions {
   }
 
   static const FirebaseOptions android = FirebaseOptions(
-    apiKey: 'AIzaSyCWQQ0q8qQS0GJK0-ylXM6iy0i-rOXWCvQ',
-    appId: '1:988836441398:android:15b93a838e5797c3a5d797',
-    messagingSenderId: '988836441398',
-    projectId: 'kampusku-kelompok4',
-    storageBucket: 'kampusku-kelompok4.firebasestorage.app',
+    apiKey: 'AIzaSyDNTpwHrPLpDrTt1uannj4e8oL0X956C0w',
+    appId: '1:838081576212:android:ff00be597069a92f651601',
+    messagingSenderId: '838081576212',
+    projectId: 'prak12mobile',
+    storageBucket: 'prak12mobile.firebasestorage.app',
   );
 }

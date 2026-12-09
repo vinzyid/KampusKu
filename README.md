@@ -8,9 +8,9 @@ KampusKu membantu mahasiswa mengatur jadwal kuliah per hari, mencatat tugas bese
 
 | Nama | NIM | Peran |
 |---|---|---|
-| Rafi Pandya Prabowo | 24051130076 | (isi peran) |
-| Rama Putra Mahendra | 24051130042 | (isi peran) |
-| Dhiyan Sigit Dzaqita | 24051130074 | (isi peran) |
+| Rafi Pandya Prabowo | 24051130076 | Backend Laravel, basis data Supabase, integrasi API, asisten AI, penyimpanan lokal, implicit intent, pengujian |
+| Rama Putra Mahendra | 24051130042 | Antarmuka Flutter: Beranda, Jadwal, Tugas, widget pakai ulang, navigasi dan Drawer |
+| Dhiyan Sigit Dzaqita | 24051130074 | Menyusun dan merapikan laporan, mengusulkan ide desain tampilan |
 
 ## Fitur
 

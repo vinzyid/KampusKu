@@ -18,3 +18,7 @@ Tangkapan layar tiap halaman utama (diambil dari emulator Pixel):
 | 12_pengaturan.png | Pengaturan |
 | 13_drawer.png | Menu samping |
 | 14_validasi_login.png | Validasi form Masuk |
+| 15_bagikan_tugas.png | Bagikan tugas lewat implicit intent (chooser Android) |
+| 16_terima_bagikan.png | Teks yang dibagikan ke KampusKu menjadi tugas baru |
+| 17_libur_browser.png | Hari libur dibuka di browser (ACTION_VIEW) |
+| 18_peta_kampus.png | Lokasi kampus dibuka di aplikasi peta (URI geo:) |

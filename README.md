@@ -22,6 +22,7 @@ KampusKu membantu mahasiswa mengatur jadwal kuliah per hari, mencatat tugas bese
 - Hari libur nasional per tahun dari REST API, tersimpan lokal untuk dibuka tanpa internet
 - Asisten belajar: tanya jawab soal jadwal dan tugas, serta usulan langkah kerja per tugas
 - Tema terang dan gelap, alamat server bisa diganti dari halaman Masuk atau Pengaturan
+- Implicit intent: bagikan tugas ke aplikasi lain, terima teks yang dibagikan ke KampusKu sebagai tugas baru, buka hari libur di browser, dan lihat lokasi kampus di aplikasi peta
 
 ## Arsitektur
 
@@ -159,7 +160,7 @@ lib/
   core/theme/   warna, jarak, ThemeData
   core/utils/   date_helper.dart, validators.dart
   models/       Course, Task, TaskStep, Holiday, UserProfile, ChatMessage
-  services/     api_client, auth, remote_data, token_storage, local_db (sqflite), settings (prefs), holiday (http), assistant
+  services/     api_client, auth, remote_data, token_storage, local_db (sqflite), settings (prefs), holiday (http), assistant, intent (share dan url_launcher)
   providers/    ChangeNotifier untuk auth, jadwal, tugas, pengaturan, asisten
   widgets/      widget yang dipakai ulang
   screens/      halaman per fitur
@@ -179,7 +180,7 @@ screenshots/    tangkapan layar
 | Job 4 Widget | `MaterialApp` di `main.dart`; `Scaffold` dan `AppBar` di tiap halaman; Stateless (`TaskTile`, `CourseTile`) dan Stateful (`LoginScreen`, `TasksTab`); `Image.asset` di `widgets/brand_mark.dart`; tombol di semua form | Masuk, Beranda |
 | Job 5 Layout dasar | `screens/home/dashboard_tab.dart`: `Row`, `Column`, `Container`, `Padding`, `Stack` (avatar dan lencana semester), `Expanded` (ringkasan) | Beranda |
 | Job 6 Layout responsif | `ListView.separated` di Jadwal dan Tugas; widget pakai ulang di `widgets/` (`AppCard`, `TaskTile`, `CourseTile`, `EmptyState`, `AppTextField`, `SectionHeader`); `SafeArea` dan `MediaQuery` di `login_screen.dart` dan `assistant_screen.dart` | Jadwal, Tugas, Asisten |
-| Job 7 Implicit Intents | Belum diterapkan, direncanakan pada revisi (bagikan tugas dan buka tautan lewat intent) | - |
+| Job 7 Implicit Intents | `services/intent_service.dart`: `ACTION_SEND` dengan chooser lewat `share_plus` (tombol Bagikan di detail tugas), `ACTION_VIEW` dengan URI https (ketuk hari libur) dan URI `geo:` (tombol peta di form mata kuliah) lewat `url_launcher`; `<queries>` dan intent filter `SEND text/plain` di `AndroidManifest.xml`; `MainActivity.kt` meneruskan teks masuk ke Flutter lewat `MethodChannel`, lalu `home_shell.dart` membuka form tugas baru | Detail tugas, Libur, Form mata kuliah |
 | Job 8 Navigasi | Named route di `routes.dart`; kirim data lewat `arguments` (`TaskFormArgs`, `Course`, id tugas); kembalikan data lewat `Navigator.pop(context, hasil)` di form dan detail; `Drawer` di `widgets/app_drawer.dart`; `NavigationBar` di `home_shell.dart` | Semua |
 | Job 9 State management | `ChangeNotifier` di `providers/`, `MultiProvider` dan `ChangeNotifierProxyProvider` di `main.dart` | Beranda, Jadwal, Tugas, Profil |
 | Job 10 Penyimpanan lokal | `SharedPreferences` di `services/settings_service.dart`; SQLite di `services/local_db_service.dart` (tabel courses, tasks, holidays) | Pengaturan, Jadwal, Tugas, Libur |
@@ -189,12 +190,12 @@ screenshots/    tangkapan layar
 
 ## Pengujian
 
-- `flutter test`: model, helper tanggal, validator (8 tes)
-- `cd backend && php artisan test`: registrasi, login, logout, CRUD mata kuliah dan tugas, isolasi data antarpengguna, sinkron hari libur, fallback saat API mati (13 tes)
+- `flutter test`: model, helper tanggal, validator, teks bagikan ke form tugas (11 tes)
+- `cd backend && php artisan test`: registrasi, login, logout, CRUD mata kuliah dan tugas, isolasi data antarpengguna, sinkron hari libur, fallback saat API mati, asisten GripHub (18 tes)
 
 ## Sumber luar
 
-- Paket Flutter dari pub.dev: provider, shared_preferences, sqflite, path, http, flutter_secure_storage, intl, google_fonts
+- Paket Flutter dari pub.dev: provider, shared_preferences, sqflite, path, http, flutter_secure_storage, intl, google_fonts, url_launcher, share_plus
 - Laravel 13 dan Laravel Sanctum: https://laravel.com/docs/sanctum
 - API hari libur: https://dayoffapi.vercel.app
 - Asisten AI memakai GripHub Router (https://griphubrouter.web.id, gateway kompatibel OpenAI `/v1/chat/completions`) dengan model deepseek-v4.1-flash dan gemini-4-hydrogen

@@ -179,11 +179,11 @@ screenshots/    tangkapan layar
 | Job 4 Widget | `MaterialApp` di `main.dart`; `Scaffold` dan `AppBar` di tiap halaman; Stateless (`TaskTile`, `CourseTile`) dan Stateful (`LoginScreen`, `TasksTab`); `Image.asset` di `widgets/brand_mark.dart`; tombol di semua form | Masuk, Beranda |
 | Job 5 Layout dasar | `screens/home/dashboard_tab.dart`: `Row`, `Column`, `Container`, `Padding`, `Stack` (avatar dan lencana semester), `Expanded` (ringkasan) | Beranda |
 | Job 6 Layout responsif | `ListView.separated` di Jadwal dan Tugas; widget pakai ulang di `widgets/` (`AppCard`, `TaskTile`, `CourseTile`, `EmptyState`, `AppTextField`, `SectionHeader`); `SafeArea` dan `MediaQuery` di `login_screen.dart` dan `assistant_screen.dart` | Jadwal, Tugas, Asisten |
-| Job 7 | (sesuaikan dengan lab sheet) Form dan validasi: `Form`, `TextFormField`, `validators.dart`, date/time picker di form tugas | Daftar, Form tugas |
+| Job 7 Implicit Intents | Belum diterapkan, direncanakan pada revisi (bagikan tugas dan buka tautan lewat intent) | - |
 | Job 8 Navigasi | Named route di `routes.dart`; kirim data lewat `arguments` (`TaskFormArgs`, `Course`, id tugas); kembalikan data lewat `Navigator.pop(context, hasil)` di form dan detail; `Drawer` di `widgets/app_drawer.dart`; `NavigationBar` di `home_shell.dart` | Semua |
 | Job 9 State management | `ChangeNotifier` di `providers/`, `MultiProvider` dan `ChangeNotifierProxyProvider` di `main.dart` | Beranda, Jadwal, Tugas, Profil |
 | Job 10 Penyimpanan lokal | `SharedPreferences` di `services/settings_service.dart`; SQLite di `services/local_db_service.dart` (tabel courses, tasks, holidays) | Pengaturan, Jadwal, Tugas, Libur |
-| Job 11 | (sesuaikan dengan lab sheet) Integrasi REST API: `services/holiday_service.dart`, `screens/holidays/holidays_tab.dart` | Libur |
+| Job 11 REST API dan JSON | Package `http`, `Holiday.fromJson`, `FutureBuilder` dengan status loading, kosong, dan error di `services/holiday_service.dart` dan `screens/holidays/holidays_tab.dart` | Libur |
 | Job 12 Autentikasi dan cloud | Pengganti Firebase (diizinkan dosen): `services/auth_service.dart`, `services/remote_data_service.dart`, `providers/auth_provider.dart`; server `backend/app/Http/Controllers/AuthController.php`, `CourseController.php`, `TaskController.php` | Masuk, Daftar, Profil, Jadwal, Tugas |
 | REST API | `http` + `Holiday.fromJson` + `FutureBuilder` + loading/error + `timeout` + HTTPS di `holiday_service.dart` dan `holidays_tab.dart`; alamat di `config/api_config.dart` | Libur, Beranda |
 

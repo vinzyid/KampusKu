@@ -96,7 +96,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       child: AppTextField(
                         label: 'Program studi',
                         controller: _program,
-                        hint: 'Teknik Informatika',
+                        hint: 'Teknologi Informasi',
                         validator: (v) => Validators.required(v, field: 'Prodi'),
                       ),
                     ),

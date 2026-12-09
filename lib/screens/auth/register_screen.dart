@@ -5,7 +5,7 @@ import '../../core/theme/app_spacing.dart';
 import '../../core/utils/validators.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/settings_provider.dart';
-import '../../services/auth_service.dart';
+import '../../services/api_client.dart';
 import '../../widgets/app_text_field.dart';
 import '../../widgets/loading_button.dart';
 
@@ -49,7 +49,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       if (!mounted) return;
       // AuthGate at the root now shows the app.
       Navigator.of(context).popUntil((route) => route.isFirst);
-    } on AuthFailure catch (e) {
+    } on ApiException catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
     }

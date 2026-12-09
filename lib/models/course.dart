@@ -30,27 +30,29 @@ class Course {
   int get endMinutes => DateHelper.minutesOf(endTime);
   String get dayName => DateHelper.dayName(day);
 
-  factory Course.fromMap(String id, Map<String, dynamic> map) => Course(
-        id: id,
-        name: map['name'] as String? ?? '',
-        lecturer: map['lecturer'] as String? ?? '',
-        room: map['room'] as String? ?? '',
-        day: (map['day'] as num?)?.toInt() ?? 1,
-        startTime: map['startTime'] as String? ?? '07:00',
-        endTime: map['endTime'] as String? ?? '08:40',
-        credits: (map['credits'] as num?)?.toInt() ?? 2,
-        colorIndex: (map['colorIndex'] as num?)?.toInt() ?? 0,
+  /// Reads one item from GET /api/courses.
+  factory Course.fromJson(Map<String, dynamic> json) => Course(
+        id: '${json['id'] ?? ''}',
+        name: json['name'] as String? ?? '',
+        lecturer: json['lecturer'] as String? ?? '',
+        room: json['room'] as String? ?? '',
+        day: (json['day'] as num?)?.toInt() ?? 1,
+        startTime: json['start_time'] as String? ?? '07:00',
+        endTime: json['end_time'] as String? ?? '08:40',
+        credits: (json['credits'] as num?)?.toInt() ?? 2,
+        colorIndex: (json['color_index'] as num?)?.toInt() ?? 0,
       );
 
-  Map<String, dynamic> toMap() => {
+  /// Body for POST/PUT /api/courses.
+  Map<String, dynamic> toJson() => {
         'name': name,
         'lecturer': lecturer,
         'room': room,
         'day': day,
-        'startTime': startTime,
-        'endTime': endTime,
+        'start_time': startTime,
+        'end_time': endTime,
         'credits': credits,
-        'colorIndex': colorIndex,
+        'color_index': colorIndex,
       };
 
   /// Shape sent to the assistant as context.

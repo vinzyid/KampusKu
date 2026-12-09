@@ -7,16 +7,14 @@ import '../../providers/settings_provider.dart';
 import '../../widgets/app_card.dart';
 import '../../widgets/section_header.dart';
 
-/// Preferences saved with SharedPreferences.
-class SettingsScreen extends StatelessWidget {
-  const SettingsScreen({super.key});
-
-  Future<void> _editBackend(BuildContext context, SettingsProvider settings) async {
+/// Dialog to change the Laravel server address. Also used on the login page.
+Future<void> showServerDialog(BuildContext context) async {
+    final settings = context.read<SettingsProvider>();
     final controller = TextEditingController(text: settings.backendUrl);
     final result = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Alamat server asisten'),
+        title: const Text('Alamat server KampusKu'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -41,7 +39,11 @@ class SettingsScreen extends StatelessWidget {
     );
     controller.dispose();
     if (result != null && result.trim().isNotEmpty) await settings.setBackendUrl(result);
-  }
+}
+
+/// Preferences saved with SharedPreferences.
+class SettingsScreen extends StatelessWidget {
+  const SettingsScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -109,10 +111,10 @@ class SettingsScreen extends StatelessWidget {
               padding: EdgeInsets.zero,
               child: ListTile(
                 contentPadding: const EdgeInsets.symmetric(horizontal: Gap.lg, vertical: Gap.xs),
-                title: Text('Alamat server asisten', style: text.bodyLarge),
+                title: Text('Alamat server KampusKu', style: text.bodyLarge),
                 subtitle: Text(settings.backendUrl, style: text.bodySmall),
                 trailing: const Icon(Icons.chevron_right),
-                onTap: () => _editBackend(context, settings),
+                onTap: () => showServerDialog(context),
               ),
             ),
             const SizedBox(height: Gap.xxl),

@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import '../models/chat_message.dart';
 import '../models/course.dart';
 import '../models/task.dart';
+import '../services/api_client.dart';
 import '../services/assistant_service.dart';
 
 /// Conversation with the study assistant, kept while the app is open.
@@ -14,7 +15,16 @@ class AssistantProvider extends ChangeNotifier {
   final List<ChatMessage> _messages = [];
   bool thinking = false;
 
+  String? _uid;
+
   List<ChatMessage> get messages => List.unmodifiable(_messages);
+
+  /// A new account starts with an empty conversation.
+  void bindUser(String? uid) {
+    if (uid == _uid) return;
+    _uid = uid;
+    _messages.clear();
+  }
 
   Future<void> send(
     String text, {
@@ -35,7 +45,7 @@ class AssistantProvider extends ChangeNotifier {
         openTasks: openTasks,
       );
       _messages.add(ChatMessage(role: ChatRole.assistant, text: reply));
-    } on AssistantException catch (e) {
+    } on ApiException catch (e) {
       _messages.add(ChatMessage(role: ChatRole.assistant, text: e.message, isError: true));
     } catch (e) {
       _messages.add(const ChatMessage(

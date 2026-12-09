@@ -1,6 +1,4 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-
-/// Student profile stored in Firestore at users/{uid}.
+/// Student profile from GET /api/auth/me.
 class UserProfile {
   const UserProfile({
     required this.uid,
@@ -23,23 +21,22 @@ class UserProfile {
     return parts.take(2).map((p) => p[0].toUpperCase()).join();
   }
 
-  factory UserProfile.fromMap(String uid, Map<String, dynamic> map) =>
-      UserProfile(
-        uid: uid,
-        name: map['name'] as String? ?? '',
-        email: map['email'] as String? ?? '',
-        nim: map['nim'] as String? ?? '',
-        studyProgram: map['studyProgram'] as String? ?? '',
-        semester: (map['semester'] as num?)?.toInt() ?? 1,
+  factory UserProfile.fromJson(Map<String, dynamic> json) => UserProfile(
+        uid: '${json['id'] ?? ''}',
+        name: json['name'] as String? ?? '',
+        email: json['email'] as String? ?? '',
+        nim: json['nim'] as String? ?? '',
+        studyProgram: json['study_program'] as String? ?? '',
+        semester: (json['semester'] as num?)?.toInt() ?? 1,
       );
 
-  Map<String, dynamic> toMap() => {
+  Map<String, dynamic> toJson() => {
+        'id': uid,
         'name': name,
         'email': email,
         'nim': nim,
-        'studyProgram': studyProgram,
+        'study_program': studyProgram,
         'semester': semester,
-        'updatedAt': FieldValue.serverTimestamp(),
       };
 
   UserProfile copyWith({

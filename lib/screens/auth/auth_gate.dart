@@ -6,7 +6,7 @@ import '../../widgets/brand_mark.dart';
 import '../home/home_shell.dart';
 import 'login_screen.dart';
 
-/// Root route: shows login or the app depending on the Firebase session.
+/// Root route: shows login or the app depending on the saved login token.
 class AuthGate extends StatelessWidget {
   const AuthGate({super.key});
 

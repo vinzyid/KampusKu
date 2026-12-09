@@ -9,7 +9,7 @@ import '../models/task.dart';
 import '../models/task_step.dart';
 
 /// SQLite cache so the schedule, tasks and holidays open without a network
-/// and survive an app restart. Firestore stays the source of truth.
+/// and survive an app restart. The Laravel API stays the source of truth.
 class LocalDbService {
   static const _dbName = 'kampusku.db';
   static const _version = 1;

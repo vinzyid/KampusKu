@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../models/task.dart';
 import '../models/task_step.dart';
-import '../services/firestore_service.dart';
+import '../services/remote_data_service.dart';
 import '../services/local_db_service.dart';
 
 enum TaskFilter {
@@ -14,11 +14,11 @@ enum TaskFilter {
   final String label;
 }
 
-/// Assignments with CRUD to Firestore and a SQLite cache.
+/// Assignments with CRUD on the Laravel API and a SQLite cache.
 class TaskProvider extends ChangeNotifier {
-  TaskProvider(this._firestore, this._localDb);
+  TaskProvider(this._remote, this._localDb);
 
-  final FirestoreService _firestore;
+  final RemoteDataService _remote;
   final LocalDbService _localDb;
 
   String? _uid;
@@ -80,7 +80,7 @@ class TaskProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final remote = await _firestore.getTasks(uid);
+      final remote = await _remote.getTasks();
       _tasks = remote;
       await _localDb.replaceTasks(uid, remote);
     } catch (e) {
@@ -95,12 +95,11 @@ class TaskProvider extends ChangeNotifier {
     final uid = _requireUid();
     final Task saved;
     if (task.id.isEmpty) {
-      saved = await _firestore.addTask(uid, task);
+      saved = await _remote.addTask(task);
       _tasks = [..._tasks, saved];
     } else {
-      await _firestore.updateTask(uid, task);
-      saved = task;
-      _tasks = [for (final t in _tasks) t.id == task.id ? task : t];
+      saved = await _remote.updateTask(task);
+      _tasks = [for (final t in _tasks) t.id == saved.id ? saved : t];
     }
     await _localDb.upsertTask(uid, saved);
     notifyListeners();
@@ -120,8 +119,8 @@ class TaskProvider extends ChangeNotifier {
   }
 
   Future<void> delete(String id) async {
-    final uid = _requireUid();
-    await _firestore.deleteTask(uid, id);
+    _requireUid();
+    await _remote.deleteTask(id);
     await _localDb.deleteTask(id);
     _tasks = _tasks.where((t) => t.id != id).toList();
     notifyListeners();

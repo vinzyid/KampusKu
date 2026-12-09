@@ -1,14 +1,14 @@
 import 'package:flutter/foundation.dart';
 
 import '../models/course.dart';
-import '../services/firestore_service.dart';
+import '../services/remote_data_service.dart';
 import '../services/local_db_service.dart';
 
 /// Weekly class schedule: shown on Beranda, Jadwal, the task form and the assistant.
 class ScheduleProvider extends ChangeNotifier {
-  ScheduleProvider(this._firestore, this._localDb);
+  ScheduleProvider(this._remote, this._localDb);
 
-  final FirestoreService _firestore;
+  final RemoteDataService _remote;
   final LocalDbService _localDb;
 
   String? _uid;
@@ -46,7 +46,7 @@ class ScheduleProvider extends ChangeNotifier {
     return null;
   }
 
-  /// Cache first for a fast start, then refresh from Firestore.
+  /// Cache first for a fast start, then refresh from the server.
   Future<void> load() async {
     final uid = _uid;
     if (uid == null) return;
@@ -56,7 +56,7 @@ class ScheduleProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final remote = await _firestore.getCourses(uid);
+      final remote = await _remote.getCourses();
       _courses = remote;
       await _localDb.replaceCourses(uid, remote);
     } catch (e) {
@@ -71,12 +71,11 @@ class ScheduleProvider extends ChangeNotifier {
     final uid = _requireUid();
     final Course saved;
     if (course.id.isEmpty) {
-      saved = await _firestore.addCourse(uid, course);
+      saved = await _remote.addCourse(course);
       _courses = [..._courses, saved];
     } else {
-      await _firestore.updateCourse(uid, course);
-      saved = course;
-      _courses = [for (final c in _courses) c.id == course.id ? course : c];
+      saved = await _remote.updateCourse(course);
+      _courses = [for (final c in _courses) c.id == saved.id ? saved : c];
     }
     await _localDb.upsertCourse(uid, saved);
     notifyListeners();
@@ -84,8 +83,8 @@ class ScheduleProvider extends ChangeNotifier {
   }
 
   Future<void> delete(String id) async {
-    final uid = _requireUid();
-    await _firestore.deleteCourse(uid, id);
+    _requireUid();
+    await _remote.deleteCourse(id);
     await _localDb.deleteCourse(id);
     _courses = _courses.where((c) => c.id != id).toList();
     notifyListeners();

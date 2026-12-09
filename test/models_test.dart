@@ -25,7 +25,7 @@ void main() {
   });
 
   group('Course', () {
-    test('round-trips through toMap and fromMap', () {
+    test('round-trips through toJson and fromJson', () {
       const course = Course(
         id: 'c1',
         name: 'Pemrograman Mobile',
@@ -37,7 +37,7 @@ void main() {
         credits: 3,
         colorIndex: 2,
       );
-      final copy = Course.fromMap('c1', course.toMap());
+      final copy = Course.fromJson({...course.toJson(), 'id': 'c1'});
       expect(copy.name, course.name);
       expect(copy.dayName, 'Rabu');
       expect(copy.startMinutes, 450);
@@ -46,6 +46,27 @@ void main() {
   });
 
   group('Task', () {
+    test('reads the API shape and sends the deadline in UTC', () {
+      final task = Task.fromJson({
+        'id': 7,
+        'title': 'Laporan ERD',
+        'course_id': 3,
+        'course_name': 'Basis Data',
+        'deadline': '2026-12-12T16:59:00+00:00',
+        'priority': 'high',
+        'is_done': false,
+        'steps': [
+          {'title': 'Gambar ERD', 'minutes': 60, 'done': true},
+        ],
+      });
+      expect(task.id, '7');
+      expect(task.courseId, '3');
+      expect(task.priority, TaskPriority.high);
+      expect(task.doneSteps, 1);
+      expect(task.toJson()['deadline'], '2026-12-12T16:59:00.000Z');
+    });
+
+
     test('is overdue only when open and past the deadline', () {
       final past = DateTime.now().subtract(const Duration(hours: 2));
       final task = Task(id: 't1', title: 'Laporan', deadline: past);

@@ -1,76 +1,66 @@
-import 'package:firebase_auth/firebase_auth.dart';
+import '../models/user_profile.dart';
+import 'api_client.dart';
+import 'token_storage.dart';
 
-/// Wraps Firebase Authentication and turns its error codes into messages
-/// a student can act on.
+/// Registration, login and logout against the Laravel API (Sanctum tokens).
 class AuthService {
-  AuthService({FirebaseAuth? auth}) : _auth = auth ?? FirebaseAuth.instance;
+  AuthService(this._api, this._tokens);
 
-  final FirebaseAuth _auth;
+  final ApiClient _api;
+  final TokenStorage _tokens;
 
-  Stream<User?> authChanges() => _auth.authStateChanges();
-  User? get currentUser => _auth.currentUser;
+  Future<bool> hasSession() async => (await _tokens.read()) != null;
 
-  Future<User> register({
+  Future<UserProfile> register({
     required String name,
+    required String nim,
+    required String studyProgram,
     required String email,
     required String password,
   }) async {
+    final body = await _api.post('/api/auth/register', {
+      'name': name.trim(),
+      'nim': nim.trim(),
+      'study_program': studyProgram.trim(),
+      'email': email.trim(),
+      'password': password,
+    }) as Map<String, dynamic>;
+    return _startSession(body);
+  }
+
+  Future<UserProfile> login({required String email, required String password}) async {
+    final body = await _api.post('/api/auth/login', {
+      'email': email.trim(),
+      'password': password,
+    }) as Map<String, dynamic>;
+    return _startSession(body);
+  }
+
+  Future<UserProfile> me() async {
+    final body = await _api.get('/api/auth/me') as Map<String, dynamic>;
+    return UserProfile.fromJson(body['user'] as Map<String, dynamic>);
+  }
+
+  Future<UserProfile> updateProfile(UserProfile profile) async {
+    final body = await _api.put('/api/auth/profile', profile.toJson()) as Map<String, dynamic>;
+    return UserProfile.fromJson(body['user'] as Map<String, dynamic>);
+  }
+
+  /// Revokes the token on the server when possible, then forgets it locally.
+  Future<void> logout() async {
     try {
-      final cred = await _auth.createUserWithEmailAndPassword(
-        email: email.trim(),
-        password: password,
-      );
-      await cred.user!.updateDisplayName(name.trim());
-      return cred.user!;
-    } on FirebaseAuthException catch (e) {
-      throw AuthFailure(_message(e.code));
+      await _api.post('/api/auth/logout');
+    } on ApiException {
+      // Still sign out locally when offline or the token is already gone.
+    } finally {
+      await _tokens.clear();
     }
   }
 
-  Future<User> login({required String email, required String password}) async {
-    try {
-      final cred = await _auth.signInWithEmailAndPassword(
-        email: email.trim(),
-        password: password,
-      );
-      return cred.user!;
-    } on FirebaseAuthException catch (e) {
-      throw AuthFailure(_message(e.code));
-    }
+  Future<void> clearLocalSession() => _tokens.clear();
+
+  Future<UserProfile> _startSession(Map<String, dynamic> body) async {
+    await _tokens.save(body['token'] as String);
+    return UserProfile.fromJson(body['user'] as Map<String, dynamic>);
   }
-
-  Future<void> sendPasswordReset(String email) async {
-    try {
-      await _auth.sendPasswordResetEmail(email: email.trim());
-    } on FirebaseAuthException catch (e) {
-      throw AuthFailure(_message(e.code));
-    }
-  }
-
-  Future<void> logout() => _auth.signOut();
-
-  /// Fresh ID token for calls to the Laravel backend.
-  Future<String?> idToken() async => _auth.currentUser?.getIdToken();
-
-  String _message(String code) => switch (code) {
-        'email-already-in-use' => 'Email ini sudah terdaftar. Coba masuk.',
-        'invalid-email' => 'Format email belum benar',
-        'weak-password' => 'Kata sandi terlalu lemah, minimal 6 karakter',
-        'user-not-found' ||
-        'wrong-password' ||
-        'invalid-credential' =>
-          'Email atau kata sandi salah',
-        'user-disabled' => 'Akun ini dinonaktifkan',
-        'too-many-requests' => 'Terlalu banyak percobaan. Tunggu sebentar.',
-        'network-request-failed' => 'Tidak ada koneksi internet',
-        _ => 'Gagal memproses akun ($code)',
-      };
-}
-
-class AuthFailure implements Exception {
-  const AuthFailure(this.message);
-  final String message;
-
-  @override
-  String toString() => message;
 }

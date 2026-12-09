@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -14,6 +16,7 @@ class SettingsService {
   static const _hideDoneKey = 'hide_done_tasks';
   static const _backendUrlKey = 'backend_url';
   static const _lastEmailKey = 'last_email';
+  static const _profileKey = 'cached_profile';
 
   static Future<SettingsService> create() async =>
       SettingsService(await SharedPreferences.getInstance());
@@ -42,4 +45,14 @@ class SettingsService {
   String? get lastEmail => _prefs.getString(_lastEmailKey);
   Future<void> setLastEmail(String email) =>
       _prefs.setString(_lastEmailKey, email);
+
+  /// Last known profile, so the app opens offline after a restart.
+  Map<String, dynamic>? get cachedProfile {
+    final raw = _prefs.getString(_profileKey);
+    return raw == null ? null : jsonDecode(raw) as Map<String, dynamic>;
+  }
+
+  Future<void> setCachedProfile(Map<String, dynamic>? profile) => profile == null
+      ? _prefs.remove(_profileKey)
+      : _prefs.setString(_profileKey, jsonEncode(profile));
 }

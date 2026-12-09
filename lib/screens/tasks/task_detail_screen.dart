@@ -9,8 +9,7 @@ import '../../models/task_step.dart';
 import '../../providers/task_provider.dart';
 import '../../routes.dart';
 import '../../services/assistant_service.dart';
-import '../../services/auth_service.dart';
-import '../../providers/settings_provider.dart';
+import '../../services/api_client.dart';
 import '../../widgets/app_card.dart';
 import '../../widgets/section_header.dart';
 
@@ -30,7 +29,7 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
 
   Future<void> _draftSteps(Task task) async {
     setState(() => _drafting = true);
-    final service = AssistantService(AuthService(), () => context.read<SettingsProvider>().backendUrl);
+    final service = context.read<AssistantService>();
     try {
       final steps = await service.breakdown(task);
       if (!mounted) return;
@@ -38,7 +37,7 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
       if (accepted == true && mounted) {
         await context.read<TaskProvider>().setSteps(task, steps);
       }
-    } on AssistantException catch (e) {
+    } on ApiException catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
     } finally {
       if (mounted) setState(() => _drafting = false);

@@ -6,11 +6,10 @@ import '../../core/utils/validators.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../../routes.dart';
-import '../../services/api_client.dart';
+import '../../services/auth_service.dart';
 import '../../widgets/app_text_field.dart';
 import '../../widgets/brand_mark.dart';
 import '../../widgets/loading_button.dart';
-import '../settings/settings_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -45,7 +44,22 @@ class _LoginScreenState extends State<LoginScreen> {
       await context.read<AuthProvider>().login(_email.text, _password.text);
       if (!mounted) return;
       await context.read<SettingsProvider>().rememberEmail(_email.text.trim());
-    } on ApiException catch (e) {
+    } on AuthFailure catch (e) {
+      _show(e.message);
+    }
+  }
+
+  /// Sends a Firebase password reset email to the address typed above.
+  Future<void> _resetPassword() async {
+    final error = Validators.email(_email.text);
+    if (error != null) {
+      _show('Isi email dulu untuk menerima tautan atur ulang kata sandi');
+      return;
+    }
+    try {
+      await context.read<AuthProvider>().resetPassword(_email.text);
+      _show('Tautan atur ulang kata sandi dikirim ke ${_email.text.trim()}');
+    } on AuthFailure catch (e) {
       _show(e.message);
     }
   }
@@ -78,7 +92,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       const SizedBox(height: Gap.section),
                       Text('Masuk', style: text.headlineSmall),
                       const SizedBox(height: Gap.xs),
-                      Text('Jadwal kuliah dan tugasmu tersimpan di server KampusKu.', style: text.bodyMedium),
+                      Text('Jadwal kuliah dan tugasmu tersimpan aman di akun Firebase-mu.', style: text.bodyMedium),
                       const SizedBox(height: Gap.xxl),
                       AppTextField(
                         label: 'Email',
@@ -103,7 +117,14 @@ class _LoginScreenState extends State<LoginScreen> {
                           onPressed: () => setState(() => _hidePassword = !_hidePassword),
                         ),
                       ),
-                      const SizedBox(height: Gap.xxl),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: TextButton(
+                          onPressed: busy ? null : _resetPassword,
+                          child: const Text('Lupa kata sandi?'),
+                        ),
+                      ),
+                      const SizedBox(height: Gap.lg),
                       LoadingButton(label: 'Masuk', loading: busy, onPressed: _submit),
                       const SizedBox(height: Gap.lg),
                       Row(
@@ -115,15 +136,6 @@ class _LoginScreenState extends State<LoginScreen> {
                             child: const Text('Daftar'),
                           ),
                         ],
-                      ),
-                      const SizedBox(height: Gap.xl),
-                      Center(
-                        child: TextButton.icon(
-                          onPressed: () => showServerDialog(context),
-                          icon: const Icon(Icons.dns_outlined, size: 18),
-                          label: Text('Server: ${context.watch<SettingsProvider>().backendUrl}'),
-                          style: TextButton.styleFrom(foregroundColor: Theme.of(context).textTheme.bodySmall?.color),
-                        ),
                       ),
                     ],
                   ),

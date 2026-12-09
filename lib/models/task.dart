@@ -1,3 +1,5 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+
 import '../core/utils/date_helper.dart';
 import 'task_step.dart';
 
@@ -45,30 +47,30 @@ class Task {
   String get deadlineLabel => DateHelper.deadlineLabel(deadline);
   int get doneSteps => steps.where((s) => s.done).length;
 
-  /// Reads one item from GET /api/tasks.
-  factory Task.fromJson(Map<String, dynamic> json) => Task(
-        id: '${json['id'] ?? ''}',
-        title: json['title'] as String? ?? '',
-        deadline: DateTime.tryParse(json['deadline'] as String? ?? '')?.toLocal() ?? DateTime.now(),
-        courseId: json['course_id'] == null ? null : '${json['course_id']}',
-        courseName: json['course_name'] as String? ?? '',
-        note: json['note'] as String? ?? '',
-        priority: TaskPriority.fromName(json['priority'] as String?),
-        isDone: json['is_done'] as bool? ?? false,
-        steps: (json['steps'] as List<dynamic>? ?? [])
+  /// Reads a Firestore document from users/{uid}/tasks (deadline is a Timestamp).
+  factory Task.fromMap(String id, Map<String, dynamic> map) => Task(
+        id: id,
+        title: map['title'] as String? ?? '',
+        deadline: _readDate(map['deadline']) ?? DateTime.now(),
+        courseId: map['courseId'] as String?,
+        courseName: map['courseName'] as String? ?? '',
+        note: map['note'] as String? ?? '',
+        priority: TaskPriority.fromName(map['priority'] as String?),
+        isDone: map['isDone'] as bool? ?? false,
+        steps: (map['steps'] as List<dynamic>? ?? [])
             .map((e) => TaskStep.fromJson(Map<String, dynamic>.from(e as Map)))
             .toList(),
-        updatedAt: DateTime.tryParse(json['updated_at'] as String? ?? '')?.toLocal(),
+        updatedAt: _readDate(map['updatedAt']),
       );
 
-  /// Body for POST/PUT /api/tasks. The deadline goes out in UTC.
-  Map<String, dynamic> toJson() => {
+  Map<String, dynamic> toMap() => {
         'title': title,
-        'course_id': courseId,
-        'deadline': deadline.toUtc().toIso8601String(),
+        'deadline': Timestamp.fromDate(deadline),
+        'courseId': courseId,
+        'courseName': courseName,
         'note': note,
         'priority': priority.name,
-        'is_done': isDone,
+        'isDone': isDone,
         'steps': steps.map((s) => s.toMap()).toList(),
       };
 
@@ -104,4 +106,10 @@ class Task {
         updatedAt: updatedAt,
       );
 
+  static DateTime? _readDate(Object? value) {
+    if (value is Timestamp) return value.toDate();
+    if (value is DateTime) return value;
+    if (value is String) return DateTime.tryParse(value)?.toLocal();
+    return null;
+  }
 }

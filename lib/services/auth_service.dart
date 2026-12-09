@@ -1,66 +1,64 @@
-import '../models/user_profile.dart';
-import 'api_client.dart';
-import 'token_storage.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
-/// Registration, login and logout against the Laravel API (Sanctum tokens).
+/// Wraps Firebase Authentication and turns its error codes into messages
+/// a student can act on.
 class AuthService {
-  AuthService(this._api, this._tokens);
+  AuthService({FirebaseAuth? auth}) : _auth = auth ?? FirebaseAuth.instance;
 
-  final ApiClient _api;
-  final TokenStorage _tokens;
+  final FirebaseAuth _auth;
 
-  Future<bool> hasSession() async => (await _tokens.read()) != null;
+  Stream<User?> authChanges() => _auth.authStateChanges();
+  User? get currentUser => _auth.currentUser;
 
-  Future<UserProfile> register({
+  Future<User> register({
     required String name,
-    required String nim,
-    required String studyProgram,
     required String email,
     required String password,
-  }) async {
-    final body = await _api.post('/api/auth/register', {
-      'name': name.trim(),
-      'nim': nim.trim(),
-      'study_program': studyProgram.trim(),
-      'email': email.trim(),
-      'password': password,
-    }) as Map<String, dynamic>;
-    return _startSession(body);
-  }
+  }) =>
+      _guard(() async {
+        final cred = await _auth.createUserWithEmailAndPassword(email: email.trim(), password: password);
+        await cred.user!.updateDisplayName(name.trim());
+        return cred.user!;
+      });
 
-  Future<UserProfile> login({required String email, required String password}) async {
-    final body = await _api.post('/api/auth/login', {
-      'email': email.trim(),
-      'password': password,
-    }) as Map<String, dynamic>;
-    return _startSession(body);
-  }
+  Future<User> login({required String email, required String password}) => _guard(() async {
+        final cred = await _auth.signInWithEmailAndPassword(email: email.trim(), password: password);
+        return cred.user!;
+      });
 
-  Future<UserProfile> me() async {
-    final body = await _api.get('/api/auth/me') as Map<String, dynamic>;
-    return UserProfile.fromJson(body['user'] as Map<String, dynamic>);
-  }
+  Future<void> sendPasswordReset(String email) =>
+      _guard(() => _auth.sendPasswordResetEmail(email: email.trim()));
 
-  Future<UserProfile> updateProfile(UserProfile profile) async {
-    final body = await _api.put('/api/auth/profile', profile.toJson()) as Map<String, dynamic>;
-    return UserProfile.fromJson(body['user'] as Map<String, dynamic>);
-  }
+  Future<void> logout() => _auth.signOut();
 
-  /// Revokes the token on the server when possible, then forgets it locally.
-  Future<void> logout() async {
+  /// Fresh ID token for calls to the Laravel assistant server.
+  Future<String?> idToken() async => _auth.currentUser?.getIdToken();
+
+  Future<T> _guard<T>(Future<T> Function() action) async {
     try {
-      await _api.post('/api/auth/logout');
-    } on ApiException {
-      // Still sign out locally when offline or the token is already gone.
-    } finally {
-      await _tokens.clear();
+      return await action();
+    } on FirebaseAuthException catch (e) {
+      throw AuthFailure(message(e.code));
     }
   }
 
-  Future<void> clearLocalSession() => _tokens.clear();
+  static String message(String code) => switch (code) {
+        'email-already-in-use' => 'Email ini sudah terdaftar. Coba masuk.',
+        'invalid-email' => 'Format email belum benar',
+        'weak-password' => 'Kata sandi terlalu lemah, minimal 6 karakter',
+        'user-not-found' || 'wrong-password' || 'invalid-credential' => 'Email atau kata sandi salah',
+        'user-disabled' => 'Akun ini dinonaktifkan',
+        'too-many-requests' => 'Terlalu banyak percobaan. Tunggu sebentar.',
+        'network-request-failed' => 'Tidak ada koneksi internet',
+        'operation-not-allowed' => 'Login email belum diaktifkan di Firebase Console',
+        _ => 'Gagal memproses akun ($code)',
+      };
+}
 
-  Future<UserProfile> _startSession(Map<String, dynamic> body) async {
-    await _tokens.save(body['token'] as String);
-    return UserProfile.fromJson(body['user'] as Map<String, dynamic>);
-  }
+class AuthFailure implements Exception {
+  const AuthFailure(this.message);
+  final String message;
+
+  @override
+  String toString() => message;
 }

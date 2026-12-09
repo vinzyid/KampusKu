@@ -12,7 +12,7 @@ import '../../widgets/app_text_field.dart';
 import '../../widgets/loading_button.dart';
 import '../../widgets/section_header.dart';
 
-/// Student profile stored on the server (users table).
+/// Student profile stored in Firestore (users/{uid}).
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
 

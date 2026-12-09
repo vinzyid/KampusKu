@@ -5,20 +5,17 @@ import 'dart:io';
 import 'package:http/http.dart' as http;
 
 import '../config/api_config.dart';
-import 'token_storage.dart';
 
-/// Thin JSON client for the KampusKu Laravel API.
-/// Adds the Bearer token, a timeout, and readable error messages.
+/// Thin JSON client for the KampusKu Laravel server (study assistant).
+/// Sends the Firebase ID token as a Bearer token, with a timeout and
+/// readable error messages.
 class ApiClient {
-  ApiClient(this._baseUrl, this._tokens, {http.Client? client})
+  ApiClient(this._baseUrl, this._token, {http.Client? client})
       : _client = client ?? http.Client();
 
   final String Function() _baseUrl;
-  final TokenStorage _tokens;
+  final Future<String?> Function() _token;
   final http.Client _client;
-
-  /// Called when the server rejects the token, so the app can sign out.
-  void Function()? onUnauthorized;
 
   Future<dynamic> get(String path) => _send('GET', path);
   Future<dynamic> post(String path, [Object? body, Duration? timeout]) =>
@@ -27,7 +24,7 @@ class ApiClient {
   Future<dynamic> delete(String path) => _send('DELETE', path);
 
   Future<dynamic> _send(String method, String path, {Object? body, Duration? timeout}) async {
-    final token = await _tokens.read();
+    final token = await _token();
     final request = http.Request(method, Uri.parse('${_baseUrl()}$path'))
       ..headers.addAll({
         'Accept': 'application/json',
@@ -44,7 +41,7 @@ class ApiClient {
       throw const ApiException('Server terlalu lama merespons', isNetwork: true);
     } on SocketException {
       throw const ApiException(
-        'Server KampusKu tidak terjangkau. Periksa koneksi atau alamat server.',
+        'Server asisten tidak terjangkau. Periksa koneksi atau alamat server di Pengaturan.',
         isNetwork: true,
       );
     } on http.ClientException {
@@ -54,7 +51,6 @@ class ApiClient {
     final decoded = _decode(response.body);
     if (response.statusCode >= 200 && response.statusCode < 300) return decoded;
 
-    if (response.statusCode == 401 && token != null) onUnauthorized?.call();
     throw ApiException(_message(decoded, response.statusCode), statusCode: response.statusCode);
   }
 

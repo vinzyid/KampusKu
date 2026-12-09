@@ -7,14 +7,14 @@ import '../../providers/settings_provider.dart';
 import '../../widgets/app_card.dart';
 import '../../widgets/section_header.dart';
 
-/// Dialog to change the Laravel server address. Also used on the login page.
+/// Dialog to change the address of the Laravel assistant server.
 Future<void> showServerDialog(BuildContext context) async {
     final settings = context.read<SettingsProvider>();
     final controller = TextEditingController(text: settings.backendUrl);
     final result = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Alamat server KampusKu'),
+        title: const Text('Alamat server asisten AI'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -106,12 +106,12 @@ class SettingsScreen extends StatelessWidget {
                 contentPadding: const EdgeInsets.symmetric(horizontal: Gap.lg),
               ),
             ),
-            const SectionHeader(title: 'Server'),
+            const SectionHeader(title: 'Asisten AI'),
             AppCard(
               padding: EdgeInsets.zero,
               child: ListTile(
                 contentPadding: const EdgeInsets.symmetric(horizontal: Gap.lg, vertical: Gap.xs),
-                title: Text('Alamat server KampusKu', style: text.bodyLarge),
+                title: Text('Alamat server asisten AI', style: text.bodyLarge),
                 subtitle: Text(settings.backendUrl, style: text.bodySmall),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => showServerDialog(context),

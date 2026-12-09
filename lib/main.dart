@@ -1,9 +1,11 @@
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:provider/provider.dart';
 
 import 'core/theme/app_theme.dart';
+import 'firebase_options.dart';
 import 'providers/assistant_provider.dart';
 import 'providers/auth_provider.dart';
 import 'providers/schedule_provider.dart';
@@ -13,15 +15,15 @@ import 'routes.dart';
 import 'services/api_client.dart';
 import 'services/assistant_service.dart';
 import 'services/auth_service.dart';
+import 'services/firestore_service.dart';
 import 'services/holiday_service.dart';
 import 'services/local_db_service.dart';
-import 'services/remote_data_service.dart';
 import 'services/settings_service.dart';
-import 'services/token_storage.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await initializeDateFormatting('id_ID');
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   final settings = await SettingsService.create();
   runApp(KampusKuApp(settings: settings));
 }
@@ -37,20 +39,13 @@ class KampusKuApp extends StatefulWidget {
 
 class _KampusKuAppState extends State<KampusKuApp> {
   late final LocalDbService _localDb = LocalDbService();
-  late final TokenStorage _tokens = TokenStorage();
-  late final ApiClient _api = ApiClient(() => widget.settings.backendUrl, _tokens);
-  late final AuthProvider _auth = AuthProvider(AuthService(_api, _tokens), _localDb, widget.settings);
-
-  @override
-  void initState() {
-    super.initState();
-    _api.onUnauthorized = _auth.sessionExpired;
-  }
+  late final FirestoreService _firestore = FirestoreService();
+  late final AuthService _authService = AuthService();
+  late final ApiClient _api = ApiClient(() => widget.settings.backendUrl, _authService.idToken);
+  late final AuthProvider _auth = AuthProvider(_authService, _firestore, _localDb, widget.settings);
 
   @override
   Widget build(BuildContext context) {
-    final remote = RemoteDataService(_api);
-
     return MultiProvider(
       providers: [
         Provider.value(value: _localDb),
@@ -59,11 +54,11 @@ class _KampusKuAppState extends State<KampusKuApp> {
         ChangeNotifierProvider(create: (_) => SettingsProvider(widget.settings)),
         ChangeNotifierProvider.value(value: _auth),
         ChangeNotifierProxyProvider<AuthProvider, ScheduleProvider>(
-          create: (_) => ScheduleProvider(remote, _localDb),
+          create: (_) => ScheduleProvider(_firestore, _localDb),
           update: (_, auth, schedule) => schedule!..bindUser(auth.uid),
         ),
         ChangeNotifierProxyProvider<AuthProvider, TaskProvider>(
-          create: (_) => TaskProvider(remote, _localDb),
+          create: (_) => TaskProvider(_firestore, _localDb),
           update: (_, auth, tasks) => tasks!..bindUser(auth.uid),
         ),
         ChangeNotifierProxyProvider<AuthProvider, AssistantProvider>(

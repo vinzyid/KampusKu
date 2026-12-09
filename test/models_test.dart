@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kampusku/core/utils/date_helper.dart';
 import 'package:kampusku/core/utils/validators.dart';
@@ -38,7 +39,7 @@ void main() {
         credits: 3,
         colorIndex: 2,
       );
-      final copy = Course.fromJson({...course.toJson(), 'id': 'c1'});
+      final copy = Course.fromMap('c1', course.toMap());
       expect(copy.name, course.name);
       expect(copy.dayName, 'Rabu');
       expect(copy.startMinutes, 450);
@@ -47,26 +48,26 @@ void main() {
   });
 
   group('Task', () {
-    test('reads the API shape and sends the deadline in UTC', () {
-      final task = Task.fromJson({
-        'id': 7,
+    test('reads a Firestore document with a Timestamp deadline', () {
+      final deadline = DateTime(2026, 12, 12, 23, 59);
+      final task = Task.fromMap('t7', {
         'title': 'Laporan ERD',
-        'course_id': 3,
-        'course_name': 'Basis Data',
-        'deadline': '2026-12-12T16:59:00+00:00',
+        'courseId': 'c3',
+        'courseName': 'Basis Data',
+        'deadline': Timestamp.fromDate(deadline),
         'priority': 'high',
-        'is_done': false,
+        'isDone': false,
         'steps': [
           {'title': 'Gambar ERD', 'minutes': 60, 'done': true},
         ],
       });
-      expect(task.id, '7');
-      expect(task.courseId, '3');
+      expect(task.id, 't7');
+      expect(task.courseId, 'c3');
+      expect(task.deadline, deadline);
       expect(task.priority, TaskPriority.high);
       expect(task.doneSteps, 1);
-      expect(task.toJson()['deadline'], '2026-12-12T16:59:00.000Z');
+      expect((task.toMap()['deadline'] as Timestamp).toDate(), deadline);
     });
-
 
     test('is overdue only when open and past the deadline', () {
       final past = DateTime.now().subtract(const Duration(hours: 2));

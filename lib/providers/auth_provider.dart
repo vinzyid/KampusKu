@@ -1,48 +1,72 @@
+import 'dart:async';
+
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 
 import '../models/user_profile.dart';
-import '../services/api_client.dart';
 import '../services/auth_service.dart';
+import '../services/firestore_service.dart';
 import '../services/local_db_service.dart';
 import '../services/settings_service.dart';
 
 enum AuthStatus { unknown, signedOut, signedIn }
 
-/// Signed-in student, shared by every page.
+/// Signed-in student, shared by every page. Firebase Authentication keeps
+/// the session; the profile lives in Firestore at users/{uid}.
 class AuthProvider extends ChangeNotifier {
-  AuthProvider(this._auth, this._localDb, this._settings) {
-    _restore();
+  AuthProvider(this._auth, this._firestore, this._localDb, this._settings) {
+    _sub = _auth.authChanges().listen(_onUserChanged);
   }
 
   final AuthService _auth;
+  final FirestoreService _firestore;
   final LocalDbService _localDb;
   final SettingsService _settings;
+  late final StreamSubscription<User?> _sub;
 
   AuthStatus status = AuthStatus.unknown;
+  User? user;
   UserProfile? profile;
   bool busy = false;
 
-  String? get uid => profile?.uid;
+  /// Set while registering, so the new profile is saved before pages load.
+  bool _registering = false;
 
-  /// Opens the app straight away when a token is saved, using the cached
-  /// profile, then refreshes the profile from the server.
-  Future<void> _restore() async {
-    if (!await _auth.hasSession()) {
+  String? get uid => user?.uid;
+
+  Future<void> _onUserChanged(User? next) async {
+    final previous = user?.uid;
+    user = next;
+    if (next == null) {
+      profile = null;
       status = AuthStatus.signedOut;
+      await _settings.setCachedProfile(null);
+      if (previous != null) await _localDb.clearUser(previous);
       notifyListeners();
       return;
     }
+    if (_registering) return;
+
+    // Open straight away with the cached profile, then refresh from Firestore.
     final cached = _settings.cachedProfile;
-    if (cached != null) {
-      profile = UserProfile.fromJson(cached);
-      status = AuthStatus.signedIn;
-      notifyListeners();
+    if (cached != null && cached['uid'] == next.uid) {
+      profile = UserProfile.fromMap(next.uid, cached);
     }
+    status = AuthStatus.signedIn;
+    notifyListeners();
+    await loadProfile();
+  }
+
+  Future<void> loadProfile() async {
+    final current = user;
+    if (current == null) return;
     try {
-      await _setProfile(await _auth.me());
-      status = AuthStatus.signedIn;
-    } on ApiException catch (e) {
-      if (!e.isNetwork || profile == null) await _endSession();
+      final stored = await _firestore.getProfile(current.uid);
+      await _setProfile(stored ??
+          UserProfile(uid: current.uid, name: current.displayName ?? '', email: current.email ?? ''));
+    } catch (e) {
+      debugPrint('Profile load failed: $e');
+      profile ??= UserProfile(uid: current.uid, name: current.displayName ?? '', email: current.email ?? '');
     }
     notifyListeners();
   }
@@ -55,49 +79,41 @@ class AuthProvider extends ChangeNotifier {
     required String password,
   }) =>
       _run(() async {
-        await _setProfile(await _auth.register(
-          name: name,
-          nim: nim,
-          studyProgram: studyProgram,
-          email: email,
-          password: password,
-        ));
-        status = AuthStatus.signedIn;
+        _registering = true;
+        try {
+          final created = await _auth.register(name: name, email: email, password: password);
+          final fresh = UserProfile(
+            uid: created.uid,
+            name: name.trim(),
+            email: email.trim(),
+            nim: nim.trim(),
+            studyProgram: studyProgram.trim(),
+          );
+          await _firestore.saveProfile(fresh);
+          await _setProfile(fresh);
+          user = created;
+          status = AuthStatus.signedIn;
+        } finally {
+          _registering = false;
+        }
       });
 
-  Future<void> login(String email, String password) => _run(() async {
-        await _setProfile(await _auth.login(email: email, password: password));
-        status = AuthStatus.signedIn;
+  Future<void> login(String email, String password) =>
+      _run(() => _auth.login(email: email, password: password));
+
+  Future<void> resetPassword(String email) => _run(() => _auth.sendPasswordReset(email));
+
+  Future<void> updateProfile(UserProfile updated) => _run(() async {
+        await _firestore.saveProfile(updated);
+        await _setProfile(updated);
       });
 
-  Future<void> updateProfile(UserProfile updated) =>
-      _run(() async => _setProfile(await _auth.updateProfile(updated)));
-
-  Future<void> logout() async {
-    await _auth.logout();
-    await _endSession();
-    notifyListeners();
-  }
-
-  /// Called by the API client when the server rejects the saved token.
-  Future<void> sessionExpired() async {
-    if (status != AuthStatus.signedIn) return;
-    await _auth.clearLocalSession();
-    await _endSession();
-    notifyListeners();
-  }
+  /// The auth listener clears the profile and the local cache.
+  Future<void> logout() => _auth.logout();
 
   Future<void> _setProfile(UserProfile next) async {
     profile = next;
-    await _settings.setCachedProfile(next.toJson());
-  }
-
-  Future<void> _endSession() async {
-    final id = uid;
-    profile = null;
-    status = AuthStatus.signedOut;
-    await _settings.setCachedProfile(null);
-    if (id != null) await _localDb.clearUser(id);
+    await _settings.setCachedProfile({'uid': next.uid, ...next.toMap()});
   }
 
   Future<void> _run(Future<void> Function() action) async {
@@ -109,5 +125,11 @@ class AuthProvider extends ChangeNotifier {
       busy = false;
       notifyListeners();
     }
+  }
+
+  @override
+  void dispose() {
+    _sub.cancel();
+    super.dispose();
   }
 }

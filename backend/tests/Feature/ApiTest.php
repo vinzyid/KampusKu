@@ -2,8 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
+use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
 class ApiTest extends TestCase
@@ -55,5 +57,62 @@ class ApiTest extends TestCase
         $this->withToken('not-a-real-token')
             ->postJson('/api/assistant/breakdown', ['task' => ['title' => 'Laporan']])
             ->assertUnauthorized();
+    }
+
+    public function test_assistant_reports_missing_token(): void
+    {
+        config(['services.github_models.token' => null]);
+        Sanctum::actingAs(User::factory()->create());
+
+        $this->postJson('/api/assistant/chat', ['messages' => [['role' => 'user', 'content' => 'Halo']]])
+            ->assertStatus(503)
+            ->assertJsonPath('message', 'Asisten belum aktif: GITHUB_MODELS_TOKEN di server masih kosong');
+    }
+
+    public function test_assistant_chat_uses_github_models(): void
+    {
+        config(['services.github_models.token' => 'test-token']);
+        Http::fake([
+            'dayoffapi.vercel.app/*' => Http::response([]),
+            'models.github.ai/*' => Http::response([
+                'choices' => [['message' => ['role' => 'assistant', 'content' => 'Kerjakan laporan dulu.'], 'finish_reason' => 'stop']],
+                'usage' => ['prompt_tokens' => 120, 'completion_tokens' => 8],
+            ]),
+        ]);
+        Sanctum::actingAs($user = User::factory()->create());
+
+        $this->postJson('/api/assistant/chat', ['messages' => [['role' => 'user', 'content' => 'Mulai dari mana?']]])
+            ->assertOk()
+            ->assertJsonPath('reply', 'Kerjakan laporan dulu.');
+
+        Http::assertSent(fn ($request) => str_contains($request->url(), 'models.github.ai/inference/chat/completions')
+            && $request->hasHeader('Authorization', 'Bearer test-token')
+            && $request['messages'][0]['role'] === 'system');
+        $this->assertDatabaseHas('assistant_logs', ['user_id' => $user->id, 'status' => 'ok', 'input_tokens' => 120]);
+    }
+
+    public function test_assistant_breakdown_parses_steps(): void
+    {
+        config(['services.github_models.token' => 'test-token']);
+        Http::fake(['models.github.ai/*' => Http::response([
+            'choices' => [['message' => ['content' => '{"steps":[{"title":"Baca soal","minutes":2},{"title":"Tulis draf","minutes":60}]}'], 'finish_reason' => 'stop']],
+        ])]);
+        Sanctum::actingAs(User::factory()->create());
+
+        $this->postJson('/api/assistant/breakdown', ['task' => ['title' => 'Laporan praktikum']])
+            ->assertOk()
+            ->assertJsonCount(2, 'steps')
+            ->assertJsonPath('steps.0.minutes', 5)
+            ->assertJsonPath('steps.1.title', 'Tulis draf');
+    }
+
+    public function test_assistant_maps_rate_limit(): void
+    {
+        config(['services.github_models.token' => 'test-token']);
+        Http::fake(['models.github.ai/*' => Http::response(['error' => 'rate limited'], 429)]);
+        Sanctum::actingAs(User::factory()->create());
+
+        $this->postJson('/api/assistant/chat', ['messages' => [['role' => 'user', 'content' => 'Halo']]])
+            ->assertStatus(429);
     }
 }

@@ -2,14 +2,10 @@
 
 namespace App\Http\Controllers;
 
-use Anthropic\Core\Exceptions\APIConnectionException;
-use Anthropic\Core\Exceptions\APIStatusException;
-use Anthropic\Core\Exceptions\AuthenticationException;
-use Anthropic\Core\Exceptions\RateLimitException;
+use App\Services\AssistantException;
 use App\Services\StudyAssistant;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Log;
 
 class AssistantController extends Controller
 {
@@ -60,20 +56,8 @@ class AssistantController extends Controller
     {
         try {
             return response()->json($work());
-        } catch (RateLimitException) {
-            return response()->json(['message' => 'Asisten sedang sibuk, coba lagi sebentar lagi'], 429);
-        } catch (AuthenticationException $e) {
-            Log::error('Anthropic key rejected', ['error' => $e->getMessage()]);
-
-            return response()->json(['message' => 'Asisten belum dikonfigurasi di server'], 503);
-        } catch (APIStatusException $e) {
-            Log::error('Anthropic API error', ['error' => $e->getMessage()]);
-
-            return response()->json(['message' => 'Asisten sedang bermasalah, coba lagi nanti'], 502);
-        } catch (APIConnectionException) {
-            return response()->json(['message' => 'Server tidak bisa menghubungi layanan AI'], 504);
-        } catch (\RuntimeException $e) {
-            return response()->json(['message' => $e->getMessage()], 422);
+        } catch (AssistantException $e) {
+            return response()->json(['message' => $e->getMessage()], $e->status);
         }
     }
 }

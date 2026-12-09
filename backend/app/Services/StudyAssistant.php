@@ -2,15 +2,17 @@
 
 namespace App\Services;
 
-use Anthropic\Client;
 use App\Models\AssistantLog;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Collection;
-use RuntimeException;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 
 /**
  * The KampusKu study assistant. It reads the student's schedule, open tasks
  * and upcoming national holidays, then answers questions, drafts study plans,
- * or splits a task into steps.
+ * or splits a task into steps. The model is served by GitHub Models
+ * (OpenAI-compatible chat completions, authenticated with a GitHub token).
  */
 class StudyAssistant
 {
@@ -40,13 +42,7 @@ PROMPT;
         // Put the student's data ahead of the first question so the model reads it once.
         $messages[0]['content'] = $contextBlock."\n\nPertanyaan:\n".$messages[0]['content'];
 
-        $response = $this->send($userId, 'chat', [
-            'system' => self::SYSTEM_PROMPT,
-            'messages' => $messages,
-            'outputConfig' => ['effort' => config('services.anthropic.effort')],
-        ]);
-
-        return $this->text($response);
+        return $this->send($userId, 'chat', $messages);
     }
 
     /**
@@ -62,39 +58,13 @@ PROMPT;
             .'Tenggat: '.($task['deadline'] ?? '-')."\n"
             .'Catatan: '.($task['note'] ?? '-');
 
-        $response = $this->send($userId, 'breakdown', [
-            'system' => self::SYSTEM_PROMPT,
-            'messages' => [['role' => 'user', 'content' => $prompt]],
-            'outputConfig' => [
-                'effort' => 'low',
-                'format' => [
-                    'type' => 'json_schema',
-                    'schema' => [
-                        'type' => 'object',
-                        'properties' => [
-                            'steps' => [
-                                'type' => 'array',
-                                'items' => [
-                                    'type' => 'object',
-                                    'properties' => [
-                                        'title' => ['type' => 'string'],
-                                        'minutes' => ['type' => 'integer'],
-                                    ],
-                                    'required' => ['title', 'minutes'],
-                                    'additionalProperties' => false,
-                                ],
-                            ],
-                        ],
-                        'required' => ['steps'],
-                        'additionalProperties' => false,
-                    ],
-                ],
-            ],
-        ]);
+        $prompt .= "\n\nBalas hanya dengan JSON berbentuk {\"steps\": [{\"title\": \"...\", \"minutes\": 30}]} tanpa teks lain.";
 
-        $decoded = json_decode($this->text($response), true);
+        $raw = $this->send($userId, 'breakdown', [['role' => 'user', 'content' => $prompt]], json: true);
+
+        $decoded = json_decode($raw, true);
         if (! is_array($decoded['steps'] ?? null)) {
-            throw new RuntimeException('Assistant returned an unexpected format');
+            throw new AssistantException('Asisten mengirim format yang tidak dikenali, coba lagi', 502);
         }
 
         return array_values(array_map(fn (array $s) => [
@@ -103,47 +73,63 @@ PROMPT;
         ], $decoded['steps']));
     }
 
-    private function send(int $userId, string $kind, array $params): object
+    /**
+     * @param  list<array{role: string, content: string}>  $messages
+     */
+    private function send(int $userId, string $kind, array $messages, bool $json = false): string
     {
-        $client = new Client(apiKey: config('services.anthropic.key'));
+        $config = config('services.github_models');
+        if (! $config['token']) {
+            throw new AssistantException('Asisten belum aktif: GITHUB_MODELS_TOKEN di server masih kosong', 503);
+        }
+
         $log = AssistantLog::create(['user_id' => $userId, 'kind' => $kind, 'status' => 'pending']);
 
-        try {
-            $response = $client->beta->messages->create(
-                model: config('services.anthropic.model'),
-                maxTokens: 16000,
-                betas: ['server-side-fallback-2026-07-01'],
-                fallbacks: 'default',
-                ...$params,
-            );
-        } catch (\Throwable $e) {
-            $log->update(['status' => 'error']);
-            throw $e;
+        $body = [
+            'model' => $config['model'],
+            'messages' => [['role' => 'system', 'content' => self::SYSTEM_PROMPT], ...$messages],
+            'temperature' => $json ? 0.2 : 0.6,
+            'max_tokens' => $json ? 800 : 1500,
+        ];
+        if ($json) {
+            $body['response_format'] = ['type' => 'json_object'];
         }
+
+        try {
+            $response = Http::withToken($config['token'])
+                ->withHeaders(['Accept' => 'application/vnd.github+json', 'X-GitHub-Api-Version' => '2022-11-28'])
+                ->timeout(80)
+                ->post(rtrim($config['url'], '/').'/chat/completions', $body);
+        } catch (ConnectionException) {
+            $log->update(['status' => 'error']);
+            throw new AssistantException('Server tidak bisa menghubungi layanan AI', 504);
+        }
+
+        if ($response->failed()) {
+            $log->update(['status' => 'error']);
+            Log::error('GitHub Models error', ['status' => $response->status(), 'body' => $response->body()]);
+
+            throw match (true) {
+                $response->status() === 429 => new AssistantException('Kuota asisten sedang habis, coba lagi sebentar lagi', 429),
+                in_array($response->status(), [401, 403], true) => new AssistantException('Token GitHub Models ditolak, periksa GITHUB_MODELS_TOKEN', 503),
+                default => new AssistantException('Asisten sedang bermasalah, coba lagi nanti', 502),
+            };
+        }
+
+        $choice = $response->json('choices.0');
+        $text = trim((string) ($choice['message']['content'] ?? ''));
 
         $log->update([
-            'status' => $response->stopReason === 'refusal' ? 'refusal' : 'ok',
-            'input_tokens' => $response->usage->inputTokens ?? 0,
-            'output_tokens' => $response->usage->outputTokens ?? 0,
+            'status' => ($choice['finish_reason'] ?? '') === 'content_filter' ? 'refusal' : 'ok',
+            'input_tokens' => (int) $response->json('usage.prompt_tokens', 0),
+            'output_tokens' => (int) $response->json('usage.completion_tokens', 0),
         ]);
 
-        if ($response->stopReason === 'refusal') {
-            throw new RuntimeException('Asisten tidak bisa menjawab permintaan ini');
+        if ($text === '' || ($choice['finish_reason'] ?? '') === 'content_filter') {
+            throw new AssistantException('Asisten tidak bisa menjawab permintaan ini', 422);
         }
 
-        return $response;
-    }
-
-    private function text(object $response): string
-    {
-        $parts = [];
-        foreach ($response->content as $block) {
-            if ($block->type === 'text') {
-                $parts[] = $block->text;
-            }
-        }
-
-        return trim(implode("\n", $parts));
+        return $text;
     }
 
     /** @param array<string, mixed> $context */

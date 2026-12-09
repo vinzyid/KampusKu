@@ -6,7 +6,7 @@ import '../models/task_step.dart';
 import 'api_client.dart';
 
 /// Study assistant endpoints on the Laravel API. The server holds the AI key
-/// and calls Claude; the app only sends its login token.
+/// and calls GitHub Models; the app only sends its login token.
 class AssistantService {
   AssistantService(this._api);
 

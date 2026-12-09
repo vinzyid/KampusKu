@@ -38,6 +38,22 @@ Flutter (Android)
 
 Dosen mengizinkan layanan selain Firebase. Peran Firebase Authentication diganti Laravel Sanctum, dan peran Cloud Firestore diganti PostgreSQL yang dikelola Supabase (DBaaS di public cloud). Kunci AI dan kata sandi database hanya ada di server, tidak di aplikasi.
 
+## Asisten belajar (AI)
+
+Asisten dipakai untuk dua hal:
+
+1. **Tanya jawab** (`POST /api/assistant/chat`). Aplikasi mengirim pertanyaan beserta jadwal kuliah dan tugas yang belum selesai. Server menambahkan hari libur nasional 60 hari ke depan dari tabel `holidays`, lalu meneruskannya ke model. Contoh pertanyaan: tugas mana yang dikerjakan dulu, rencana belajar 7 hari, hari paling longgar minggu ini.
+2. **Pecah tugas** (`POST /api/assistant/breakdown`). Di Detail tugas, tombol "Susun dengan asisten" meminta 3 sampai 7 langkah kerja beserta perkiraan menit. Langkah bisa dicentang dan disimpan bersama tugas (kolom `steps`).
+
+Alur dan pengaman:
+
+- Aplikasi tidak pernah memegang kunci AI. Permintaan lewat backend dengan token login, dibatasi 20 permintaan per menit per pengguna.
+- Server memanggil GripHub Router (`https://griphubrouter.web.id/v1/chat/completions`, format OpenAI) dengan model `deepseek-v4.1-flash`. Bila model itu gagal, server otomatis mencoba `gemini-4-hydrogen`.
+- Jawaban dirapikan sebelum dikirim: tanpa emoji, tanpa Markdown, dan tanpa tanda pisah panjang. Balasan JSON untuk pecah tugas diambil walau model membungkusnya dengan teks.
+- Kegagalan diubah menjadi pesan singkat untuk pengguna: kunci kosong atau ditolak (503), kuota habis (429), layanan bermasalah (502), atau server AI tidak terjangkau (504).
+- Setiap permintaan dicatat di tabel `assistant_logs` (jenis, model, status, jumlah token masuk dan keluar) untuk memantau pemakaian.
+- Di layar Asisten ada catatan bahwa jawaban dibuat oleh AI dan perlu diperiksa lagi.
+
 ## Cara menjalankan
 
 ### Kebutuhan
